@@ -3,7 +3,6 @@ import { tips } from './kit.js'
 export default function install({ $, esc, api, can, toast, render }) {
   const F = e => Object.fromEntries(new FormData(e.target)), pid = () => location.hash.split('/')[1]
   const fd = d => d ? new Date(d).toLocaleString('fr-FR', { timeZone: 'America/Port-au-Prince', dateStyle: 'short', timeStyle: 'short' }) : '—'
-  let allH = false, histFail = false
   const flow = async el => {
     const s = await api('/2fa/setup', {})
     el.innerHTML = `<p><b>1.</b> Scannez ce QR code avec Google Authenticator, Microsoft Authenticator ou Authy.</p><img src="${s.qr}" width="200" height="200" alt="QR code"><p class="muted">Ou saisissez la clé manuellement : <code>${esc(s.secret)}</code></p>
@@ -13,20 +12,13 @@ export default function install({ $, esc, api, can, toast, render }) {
     async security() {
       const p = await api('/profile'), me = await api('/me'), admin = p.admin || can('view_audit_logs') || can('manage_users'), owner = me.role === 'OWNER'
       const ROLE = { OWNER: 'Propriétaire', ADMIN: 'Administrateur', ADMIN_MEDICAL: 'Administrateur médical', ADMIN_FINANCIER: 'Administrateur financier', DENTIST: 'Médecin dentiste', DENTAL_ASSISTANT: 'Assistant(e) dentaire', SECRETARY: 'Secrétaire', ACCOUNTANT: 'Comptable', STOCK_MANAGER: 'Gestionnaire de stock', DENTAL_TECH: 'Prothésiste', STAFF: 'Personnel' }
-      const [ses, hist, nt, sec, mail, clin] = await Promise.all([api('/sessions').catch(() => []), admin ? api('/login-history' + (allH ? '?all=1' : '')).catch(() => []) : [], admin ? api('/notifications').catch(() => []) : [], owner ? api('/settings/security').catch(() => null) : null, owner ? api('/settings/mail').catch(() => null) : null, owner ? api('/settings/clinic').catch(() => null) : null])
-      const since = p.created_at ? new Date(p.created_at).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }) : null, all = can('view_audit_logs') || can('manage_users')
-      const ua = s => { s = s || ''; const b = /Edg\//.test(s) ? 'Edge' : /OPR\//.test(s) ? 'Opera' : /Chrome\//.test(s) ? 'Chrome' : /Firefox\//.test(s) ? 'Firefox' : /Safari\//.test(s) ? 'Safari' : 'Navigateur', os = /Windows/.test(s) ? 'Windows' : /Android/.test(s) ? 'Android' : /iPhone|iPad/.test(s) ? 'iPhone / iPad' : /Mac OS/.test(s) ? 'Mac' : /Linux/.test(s) ? 'Linux' : 'Système inconnu', mob = /Android|iPhone|iPad|Mobile/.test(s); return { b, os, mob } }
-      const ipL = ip => !ip ? '—' : /^(::1|127\.0\.0\.1)/.test(ip) ? 'Ce poste (serveur)' : String(ip).replace(/\/\d+$/, '').replace(/^::ffff:/, '')
-      const RS = { bad_password: 'Mot de passe incorrect', locked: 'Compte verrouillé', otp_failed: 'Code de vérification incorrect', account_blocked: 'Compte bloqué', account_disabled: 'Compte désactivé', unknown: 'E-mail inconnu' }
-      const myFails = hist.filter(h => !h.success && h.email === p.email && Date.now() - new Date(h.created_at) < 7 * 864e5).length, mfa = me.totp_enabled || me.mfa_email
+      const [nt, mail, clin] = await Promise.all([admin ? api('/notifications').catch(() => []) : [], owner ? api('/settings/mail').catch(() => null) : null, owner ? api('/settings/clinic').catch(() => null) : null])
+      const since = p.created_at ? new Date(p.created_at).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }) : null
+      const mfa = me.totp_enabled || me.mfa_email
       const recs = [!mfa && { icon: 'shield', tone: admin ? 'danger' : 'warn', text: `<b>Activez la double authentification</b> : même si votre mot de passe est volé, personne ne pourra se connecter sans le code.${admin ? ' Fortement conseillé pour la direction.' : ''}` },
         me.mfa_email && !me.totp_enabled && { icon: 'activity', text: 'Vous recevez les codes par e-mail : ajoutez aussi l\'<b>application d\'authentification</b>, qui fonctionne <b>sans Internet</b>.' },
         !p.phone && { icon: 'phone', text: 'Ajoutez votre <b>numéro de téléphone</b> pour que la clinique puisse vous joindre.' },
-        ses.length > 1 && { icon: 'grid', tone: 'warn', text: `<b>${ses.length} sessions</b> sont ouvertes sur votre compte : déconnectez celles que vous ne reconnaissez pas.` },
-        myFails && { icon: 'alert', tone: 'danger', text: `<b>${myFails} tentative(s) de connexion échouée(s)</b> sur votre compte cette semaine : si ce n'était pas vous, changez votre mot de passe.` },
-        owner && mail && !mail.configured && { icon: 'mail', text: 'Configurez le <b>serveur d\'e-mail</b> ci-dessous pour envoyer les codes de connexion par e-mail.' },
-        owner && sec && sec.inactivity_minutes > 60 && { icon: 'clock', tone: 'warn', text: `La déconnexion automatique est réglée à <b>${sec.inactivity_minutes} minutes</b> : 15 à 30 minutes protègent mieux les dossiers sur les postes partagés.` },
-        owner && sec && !sec.require_2fa && { icon: 'shield', tone: 'warn', text: 'Imposez la double authentification à la direction (propriétaire et administrateurs).' }].filter(Boolean)
+        owner && mail && !mail.configured && { icon: 'mail', text: 'Configurez le <b>serveur d\'e-mail</b> pour envoyer les codes de connexion par e-mail.' }].filter(Boolean)
       if (!recs.length) recs.push({ icon: 'check', text: 'Votre compte est bien protégé : double authentification active, aucune session ni tentative suspecte.' })
       const head = `<div class="ph"><div><h2>Mon profil</h2><span class="muted">Vos informations, votre mot de passe et la sécurité de votre compte</span></div></div>
         <div class="phero"><span class="dav">${esc((p.first_name[0] || '') + (p.last_name?.[0] || ''))}</span><div class="dinfo"><h2>${esc(p.first_name)} ${esc(p.last_name)}</h2><div class="chips"><span class="badge st-info">${ROLE[p.role] || esc(p.role)}</span>${p.job_title ? `<span class="badge st-done">${esc(p.job_title)}</span>` : ''}<span class="badge ${mfa ? 'st-ok' : 'st-warn'}">${ic('shield', 11)} ${mfa ? 'Double authentification active' : 'Sans double authentification'}</span></div><div class="meta"><span>${ic('mail', 14)} ${esc(p.email)}</span>${since ? `<span>${ic('calendar', 14)} Membre depuis ${since}</span>` : ''}</div></div></div>`
@@ -59,20 +51,12 @@ export default function install({ $, esc, api, can, toast, render }) {
             </div></div>
           <p class="hint" style="margin:8px 0">Logo PNG/JPG/WEBP/SVG (max ~280 Ko). Ces informations apparaissent sur vos reçus, documents et les e-mails envoyés à vos patients et à votre personnel.</p>
           <button>${ic('check', 16)} Enregistrer l'identité</button></form>` : ''
-      const clinicCard = sec ? `<div class="g2"><form class="card" data-f="secset"><div class="chd"><h3>${ic('clock', 18)}Sécurité de la clinique</h3></div>
-          <div class="idl"><b>Déconnexion automatique après inactivité</b><small>Sur un poste partagé, la session se ferme seule si personne ne s'en sert. Un avertissement « Rester connecté » apparaît 1 minute avant.</small>
-            <div class="ufl">${[10, 15, 30, 60, 120].map(m => `<button type="button" class="${+sec.inactivity_minutes === m ? 'on' : ''}" data-a="idle-preset" data-id="${m}">${m < 60 ? m + ' min' : m / 60 + ' h'}</button>`).join('')}</div>
-            <label class="idc">Durée personnalisée<span><input type="number" name="inactivity_minutes" min="1" max="480" value="${sec.inactivity_minutes}"> minutes</span></label></div>
-          <label class="engsw" style="margin-top:12px"><input type="checkbox" name="require_2fa" ${sec.require_2fa ? 'checked' : ''}><span class="tsw2"><i></i></span><span><b>Double authentification obligatoire pour la direction</b><small>Propriétaire et administrateurs : application ou e-mail</small></span></label>
-          <button style="margin-top:12px">${ic('check', 16)} Enregistrer</button></form>
-        </div>` : ''
-      const sesCard = `<div class="card"><div class="chd"><h3>${ic('grid', 18)}Sessions actives</h3>${ses.length > 1 ? `<button class="sec bs" data-a="srevall">${ic('x', 14)}Déconnecter les autres sessions</button>` : ''}</div><div class="sesg">${ses.map(x => { const u = ua(x.user_agent); return `<div class="sesc ${x.current ? 'cur' : ''}"><span class="sesi">${ic(u.mob ? 'phone' : 'grid', 20)}</span><div class="sesb"><b>${u.b} · ${u.os}</b><small>${ipL(x.ip)}</small><small>Ouverte le ${fd(x.created_at)} · active ${fd(x.last_seen)}</small></div>${x.current ? '<span class="badge st-ok">Cette session</span>' : `<button class="bs dng" data-a="srev" data-id="${x.id}">${ic('x', 13)}Déconnecter</button>`}</div>` }).join('') || '<p class="muted">Aucune session.</p>'}</div></div>`
-      const H = histFail ? hist.filter(h => !h.success) : hist
-      const histCard = admin ? `<div class="card"><div class="chd"><h3>${ic('list', 18)}Historique des connexions</h3><div class="ufl">${all ? `<button class="${allH ? '' : 'on'}" data-a="hall" data-id="0">Mes connexions</button><button class="${allH ? 'on' : ''}" data-a="hall" data-id="1">Toute la clinique</button>` : ''}<button class="${histFail ? 'on' : ''}" data-a="hfail">Échecs seulement <span>${hist.filter(h => !h.success).length}</span></button></div></div>
-          <div class="tw"><table class="ptable" data-page="10"><tr><th>Date</th><th>Compte</th><th>Résultat</th><th>Appareil</th><th>Adresse</th></tr>${H.map(h => { const u = ua(h.user_agent); return `<tr data-pi="1"><td>${fd(h.created_at)}</td><td>${esc(h.email)}</td><td>${h.success ? `<span class="badge st-ok">${ic('check', 11)} Réussie</span>` : `<span class="badge st-off">${ic('x', 11)} ${esc(RS[h.reason] || h.reason || 'Échec')}</span>`}</td><td><small>${u.b} · ${u.os}</small></td><td><small>${ipL(h.ip)}</small></td></tr>` }).join('') || '<tr><td colspan="5" class="muted">Aucune connexion.</td></tr>'}</table></div></div>` : ''
+      // Les réglages de sécurité de la clinique (déconnexion auto, 2FA imposée), les sessions actives
+      // et l'historique des connexions ont été retirés du profil : la déconnexion par inactivité est
+      // automatique (sans réglage), et les connexions sont consultables dans le Journal.
       const ntCard = admin && nt.length ? `<div class="card"><div class="chd"><h3>${ic('bell', 18)}Alertes de sécurité</h3>${nt.some(n => n.unread) ? '<button class="sec bs" data-a="nread">Tout marquer comme lu</button>' : ''}</div><div class="dal">${nt.slice(0, 8).map(n => `<div class="dali ${n.unread ? '' : 'read'}"><span>${ic('bell', 14)}</span><div><b>${esc(n.title)}</b><small>${esc(n.text)} · ${fd(n.created_at)}</small></div></div>`).join('')}</div></div>` : ''
       const rcCard = `<div class="card" id="rccard"><div class="chd"><h3>${ic('key', 18)}Codes de récupération</h3><span class="muted">si vous perdez votre mot de passe ou l'accès à votre e-mail</span></div><div id="rcbody"><span class="muted">Chargement…</span></div></div>`
-      $('#view').innerHTML = head + tips(recs) + forms + brandCard + mfaCard + rcCard + clinicCard + sesCard + histCard + ntCard
+      $('#view').innerHTML = head + tips(recs) + forms + brandCard + mfaCard + rcCard + ntCard
       const li = $('#view [data-logo]'); if (li) li.onchange = () => { const f = li.files[0]; if (!f) return
         if (f.size > 286720) { toast('Logo trop lourd (max ~280 Ko). Choisissez une image plus petite.'); li.value = ''; return }
         const rd = new FileReader(); rd.onload = () => { const v = String(rd.result); const h = $('#view input[name=logo]'); if (h) h.value = v
@@ -106,7 +90,6 @@ export default function install({ $, esc, api, can, toast, render }) {
     async dis2fa(e) { await api('/2fa/disable', F(e)); toast('Double authentification désactivée'); location.reload() },
     async mailset(e) { const f = F(e); await api('/settings/mail', { host: f.host, port: f.port, user: f.user, pass: f.pass, from: f.from }, 'PUT'); toast("Serveur d'e-mail enregistré : envoyez un e-mail de test"); render() },
     async clinicset(e) { const f = F(e); if (!f.name?.trim()) return toast('Le nom de la clinique est requis'); await api('/settings/clinic', { name: f.name, address: f.address, phone: f.phone, email: f.email, website: f.website, logo: f.logo }, 'PUT'); toast('Identité de la clinique enregistrée'); render() },
-    async secset(e) { const f = F(e); await api('/settings/security', { inactivity_minutes: Number(f.inactivity_minutes), require_2fa: 'require_2fa' in f }, 'PUT'); toast('Paramètres enregistrés'); render() },
     async hyg(e) { const f = F(e), d = {}; for (const k of ['toothpaste_brand', 'toothpaste_type', 'brushing_frequency', 'other_habits']) d[k] = f[k]; for (const k of ['fluoride', 'whitening', 'sensitive', 'tartar_control', 'natural', 'flosses', 'mouthwash']) d[k] = k in f; await api(`/patients/${pid()}/hygiene`, d); toast('Hygiène enregistrée'); render() },
     async exam(e) { await api(`/patients/${pid()}/exams`, F(e)); toast('Examen enregistré'); render() },
     async req(e) { const f = F(e); await api('/purchase-requests', { note: f.note, items: lines(f.lines) }); toast('Demande envoyée'); render() }
@@ -118,9 +101,7 @@ export default function install({ $, esc, api, can, toast, render }) {
         buttons: [{ label: 'Télécharger (.txt)', cls: 'sec', value: 'dl' }, { label: "C'est noté", cls: 'pri', value: true }] }).then(v => { if (v === 'dl') { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'text/plain' })); a.download = 'dental-light-codes-recuperation.txt'; a.click() } })
       render(); return }
     if (a === 'tfa-start') { await flow($('#tfa')) } else if (a === 'tfa-done') location.reload()
-    else if (a === 'srev') { await api(`/sessions/${id}/revoke`, {}); render() } else if (a === 'srevall') { await api('/sessions/revoke-others', {}); toast('Autres sessions déconnectées'); render() }
-    else if (a === 'nread') { await api('/notifications/read', {}); render() } else if (a === 'hall') { allH = id === '1'; render() } else if (a === 'hfail') { histFail = !histFail; render() }
-    else if (a === 'idle-preset') { const f = b.closest('form'); f.querySelector('[name=inactivity_minutes]').value = id; f.querySelectorAll('[data-a="idle-preset"]').forEach(x => x.classList.toggle('on', x === b)) }
+    else if (a === 'nread') { await api('/notifications/read', {}); render() }
     else if (a === 'mail-preset') { const f = b.closest('form'), P = { gmail: ['smtp.gmail.com', '465'], outlook: ['smtp.office365.com', '587'] }[id]; f.querySelector('[name=host]').value = P[0]; f.querySelector('[name=port]').value = P[1] }
     else if (a === 'mail-test') { const r = await api('/settings/mail/test', {}); toast('E-mail de test envoyé à ' + r.to) }
     else if (a === 'logo-clear') { const h = $('#view input[name=logo]'); if (h) h.value = ''; const p = $('#logoPrev'); if (p) p.innerHTML = `<span class="brandlogo-empty">${ic('image', 22)}<small>Aucun logo</small></span>`; b.hidden = true }

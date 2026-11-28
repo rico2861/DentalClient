@@ -31,7 +31,7 @@ async function api(p, body, method, extra = {}) {
   const r = await fetch('/api' + p, { method: method || (body ? 'POST' : 'GET'), headers: { 'Content-Type': 'application/json', ...extra }, body: body ? JSON.stringify(body) : undefined })
   const j = await r.json().catch(() => ({}))
   if (r.status === 428 && (j.code === 'REAUTH_REQUIRED' || j.code === 'REASON_REQUIRED')) { const h = await askGuard(j); if (!h) throw Object.assign(new Error('Modification annulée'), { code: 'CANCELLED', status: 428 }); return api(p, body, method, { ...extra, ...h }) }
-  if (!r.ok) { if (r.status === 401 && me) { toLogin(j.error || 'Session terminée : reconnectez-vous') } else if (j.code === 'TWOFA_SETUP_REQUIRED' || j.code === 'PASSWORD_CHANGE_REQUIRED') boot(); if (r.status === 503 && j.code === 'MAINTENANCE') toast(j.error)
+  if (!r.ok) { if (r.status === 401 && me) { toLogin(j.code === 'IDLE_TIMEOUT' ? '' : (j.error || 'Session terminée : reconnectez-vous')) } else if (j.code === 'TWOFA_SETUP_REQUIRED' || j.code === 'PASSWORD_CHANGE_REQUIRED') boot(); if (r.status === 503 && j.code === 'MAINTENANCE') toast(j.error)
     if (r.status === 402 && j.code === 'SUBSCRIPTION') { const a = document.getElementById('app'); if (a) a.innerHTML = authShell(`<h2>Abonnement expiré</h2><p class="sub">${esc(j.error || '')}</p><button class="abtn" data-reload="1">${ic('lock', 16)}<span>Réessayer</span></button>`) }
     // fonction ajoutée par une mise à jour mais serveur pas encore redémarré
     const msg = r.status === 404 && j.error === 'Route inconnue' ? "Cette fonction vient d'être ajoutée : redémarrez le serveur (Ctrl + C puis npm start) pour l'activer." : j.error || 'Erreur'
@@ -59,13 +59,13 @@ setInterval(() => { const c = document.querySelector('[data-lgclock]'); if (c) c
 for (const ev of ['online', 'offline']) addEventListener(ev, () => { const n = document.querySelector('[data-lgnet]'); if (n) { n.classList.toggle('on', navigator.onLine); n.querySelector('span').textContent = navigator.onLine ? 'En ligne' : 'Hors ligne · mode local' } })
 // majuscules activées : avertissement sous le mot de passe
 document.addEventListener('keyup', e => { const i = e.target; if (!(i instanceof HTMLInputElement) || i.type !== 'password' && !i.closest('.lgpw')) return; const w = i.closest('.af')?.querySelector('[data-caps]'); if (w && e.getModifierState) w.hidden = !e.getModifierState('CapsLock') })
-let pstatus = 'active', me = null, page = 0, search = '', challenge = null, otpInfo = null, lastAct = Date.now(), idleWarned = false
+let pstatus = 'active', me = null, page = 0, search = '', challenge = null, otpInfo = null, lastAct = Date.now()
 let authMode = 'staff', ownerChallenge = null, ownerEmail = null   // connexion propriétaire : licence + OTP (instance partagée)
 const can = p => me.perms.includes(p)
 const ROLE_FR = { OWNER: 'Propriétaire', ADMIN: 'Administrateur', ADMIN_MEDICAL: 'Administrateur médical', ADMIN_FINANCIER: 'Administrateur financier', DENTIST: 'Médecin dentiste', DENTAL_ASSISTANT: 'Assistant(e) dentaire', SECRETARY: 'Secrétaire', ACCOUNTANT: 'Comptable', STOCK_MANAGER: 'Gestionnaire de stock', DENTAL_TECH: 'Prothésiste', STAFF: 'Personnel' }
 let usersCache = [], usersFilter = 'active'
 // ═══ Journal d'activité : qui a fait quoi, quand, d'où — lisible, filtrable, analysé ═══
-const JCAT = { sec: ['Connexions & sécurité', 'shield', '#7c5cf0', 'LOGIN,PASSWORD_%,USER_%,PERMISSION_%,SESSIONS_%,SECURITY_%,PROFILE_%,MFA_%,ACCESS_%,MAIL_%'], pat: ['Patients & dossiers', 'folder', '#1d6fd8', 'PATIENT_%,RECORD_%,MEDICAL_%,TOOTH_%,EXAM_%,DOCUMENT_%,CONSENT_%,CONSULTATION_%,HYGIENE_%,PRIMARY_%'],
+const JCAT = { sec: ['Connexions & sécurité', 'shield', '#7c5cf0', 'LOGIN%,PASSWORD_%,USER_%,PERMISSION_%,SESSIONS_%,SECURITY_%,PROFILE_%,MFA_%,ACCESS_%,MAIL_%'], pat: ['Patients & dossiers', 'folder', '#1d6fd8', 'PATIENT_%,RECORD_%,MEDICAL_%,TOOTH_%,EXAM_%,DOCUMENT_%,CONSENT_%,CONSULTATION_%,HYGIENE_%,PRIMARY_%'],
   soin: ['Rendez-vous & soins', 'calendar', '#16a394', 'APPOINTMENT_%,PLAN_%,PROSTHESIS_%,DOCTOR_%'], fin: ['Finances', 'dollar', '#12a36a', 'INVOICE_%,PAYMENT_%,CASH_%,EXPENSE_%,RATE_%,DEBTS_%,PROFORMA_%,TARIFF_%,COMMISSION_%'],
   rh: ['Personnel & paie', 'briefcase', '#f5a524', 'EMPLOYEE_%,PAYROLL_%,SALARY_%,DEDUCTION_%'], stk: ['Stock & achats', 'package', '#e98a15', 'STOCK_%,PRODUCT_%,PURCHASE_%,LAB_%'], sys: ['Système & sauvegardes', 'download', '#5b6778', 'BACKUP_%,RESTORE_%,CLOUD_%,INTEL_%,REPORT_%,REATTRIBUTED'] }
 const catOf = a => Object.entries(JCAT).find(([, v]) => v[3].split(',').some(p => p.endsWith('%') ? a.startsWith(p.slice(0, -1)) : a === p))?.[0] || 'sys'
@@ -418,7 +418,7 @@ const U = install7({ $, esc, api, can, toast, render: () => render(), me: () => 
 // en cours : pas de saisie, pas de modale, pas de menu ouvert, onglet visible.
 let lastInteract = Date.now()
 ;['keydown', 'pointerdown', 'input', 'touchstart', 'wheel'].forEach(ev => document.addEventListener(ev, () => { lastInteract = Date.now() }, { capture: true, passive: true }))
-const overlayOpen = () => document.body.classList.contains('mopen') || document.body.classList.contains('sopen') || !!document.querySelector('.umenu:not([hidden]), #bp:not([hidden]), .ppk:not([hidden]), .idlew')
+const overlayOpen = () => document.body.classList.contains('mopen') || document.body.classList.contains('sopen') || !!document.querySelector('.umenu:not([hidden]), #bp:not([hidden]), .ppk:not([hidden])')
 const typingNow = () => { const ae = document.activeElement; return !!ae && (/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) || ae.isContentEditable) }
 // Un champ visible contient-il du texte saisi mais pas encore enregistré ? (on ne doit jamais l'effacer)
 const viewDirty = () => { const v = $('#view'); if (!v) return false; for (const el of v.querySelectorAll('input:not([type=hidden]), textarea')) { if (el.type === 'checkbox' || el.type === 'radio') { if (el.checked !== el.defaultChecked) return true } else if ((el.value || '') !== (el.defaultValue || '')) return true } return false }
@@ -577,14 +577,13 @@ document.addEventListener('click', async e => {
   } catch (x) { toast(x.message) } })
 window.addEventListener('hashchange', () => me && render()); boot().then(() => { try { const m = sessionStorage.getItem('dl_msg'); if (m) { sessionStorage.removeItem('dl_msg'); toast(m) } } catch {} })
 
-// Déconnexion automatique : le serveur applique le même délai (la session est invalidée côté serveur)
+// Déconnexion automatique après inactivité : appliquée partout, SILENCIEUSE — ni avertissement
+// « Rester connecté », ni message « session expirée ». La session se ferme simplement (le serveur
+// applique le même délai et invalide la session côté serveur).
 ;['mousemove', 'keydown', 'click', 'touchstart'].forEach(ev => addEventListener(ev, () => { lastAct = Date.now() }, { passive: true }))
 setInterval(async () => {
-  if (!me) return; const idle = (me.idle_minutes || 30) * 60000, left = idle - (Date.now() - lastAct)
-  if (left > 0 && left <= 60000 && !idleWarned) { idleWarned = true; const w = document.createElement('div'); w.className = 'idlew'; w.setAttribute('role', 'alertdialog'); w.innerHTML = `<div><b>${ic('clock', 18)} Déconnexion dans 1 minute</b><span>Pour protéger les dossiers, la session se ferme après ${me.idle_minutes || 30} minutes sans activité.</span></div><button type="button">Rester connecté</button>`; w.querySelector('button').onclick = () => { lastAct = Date.now(); idleWarned = false; w.remove() }; document.body.appendChild(w) }
-  if (left > 60000 && idleWarned) { idleWarned = false; document.querySelector('.idlew')?.remove() }
-
-  if (Date.now() - lastAct > idle) { await fetch('/api/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => {}); toLogin('Déconnecté pour inactivité'); return }
+  if (!me) return; const idle = (me.idle_minutes || 30) * 60000
+  if (Date.now() - lastAct > idle) { await fetch('/api/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => {}); toLogin(); return }
   if (Date.now() - lastAct < 60000) fetch('/api/me').catch(() => {})   // signal d'activité pour la session serveur
 }, 30000)
 
