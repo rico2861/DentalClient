@@ -32,7 +32,7 @@ async function api(p, body, method, extra = {}) {
   const j = await r.json().catch(() => ({}))
   if (r.status === 428 && (j.code === 'REAUTH_REQUIRED' || j.code === 'REASON_REQUIRED')) { const h = await askGuard(j); if (!h) throw Object.assign(new Error('Modification annulée'), { code: 'CANCELLED', status: 428 }); return api(p, body, method, { ...extra, ...h }) }
   if (!r.ok) { if (r.status === 401 && me) { toLogin(j.error || 'Session terminée : reconnectez-vous') } else if (j.code === 'TWOFA_SETUP_REQUIRED' || j.code === 'PASSWORD_CHANGE_REQUIRED') boot(); if (r.status === 503 && j.code === 'MAINTENANCE') toast(j.error)
-    if (r.status === 402 && j.code === 'SUBSCRIPTION') { const a = document.getElementById('app'); if (a) a.innerHTML = authShell(`<h2>Abonnement expiré</h2><p class="sub">${esc(j.error || '')}</p><button class="abtn" onclick="location.reload()">${ic('lock', 16)}<span>Réessayer</span></button>`) }
+    if (r.status === 402 && j.code === 'SUBSCRIPTION') { const a = document.getElementById('app'); if (a) a.innerHTML = authShell(`<h2>Abonnement expiré</h2><p class="sub">${esc(j.error || '')}</p><button class="abtn" data-reload="1">${ic('lock', 16)}<span>Réessayer</span></button>`) }
     // fonction ajoutée par une mise à jour mais serveur pas encore redémarré
     const msg = r.status === 404 && j.error === 'Route inconnue' ? "Cette fonction vient d'être ajoutée : redémarrez le serveur (Ctrl + C puis npm start) pour l'activer." : j.error || 'Erreur'
     throw Object.assign(new Error(msg), { code: j.code, status: r.status }) }
@@ -436,6 +436,11 @@ function softRefresh() {
 document.addEventListener('visibilitychange', () => { if (!document.hidden) softRefresh() })
 // En continu, seulement après 20 s sans aucune interaction (donc jamais pendant qu'on travaille)
 setInterval(() => { if (Date.now() - lastInteract >= 20000) softRefresh() }, 25000)
+// Boutons de navigation des écrans d'authentification (remplacent d'anciens onclick inline, pour une CSP stricte)
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-reload]')) { location.reload(); return }
+  if (e.target.closest('[data-tologin]')) { location.hash = '#connexion'; location.reload() }
+})
 document.addEventListener('submit', async e => { const f = e.target.dataset.f; if (!f) return; e.preventDefault()
   const b = e.target.querySelector('.abtn'), err = $('#authErr'), txt = b && b.innerHTML
   if (err) { err.hidden = true; err.classList.remove('info') } if (b) { b.disabled = true; b.innerHTML = '<span class="lgspin"></span><span>Vérification…</span>' }
@@ -447,7 +452,7 @@ document.addEventListener('click', e => { if (e.target.closest('[data-lgforgot]'
 const pwFields = `<label>Nouveau mot de passe<span class="lgin pw">${ic('key', 17)}<input name="password" type="password" required minlength="12" autocomplete="new-password" placeholder="12 caractères minimum"></span></label>
   <label>Confirmer<span class="lgin pw">${ic('key', 17)}<input name="password2" type="password" required minlength="12" autocomplete="new-password"></span></label><p class="lghint">Majuscule, minuscule, chiffre et caractère spécial. Après la récupération, toutes les sessions ouvertes sont fermées.</p>`
 const authMsg = (m, ok) => { const a = $('#authErr'); if (!a) return; a.classList.toggle('info', !!ok); a.innerHTML = m; a.hidden = false }
-const backLink = `<button type="button" class="alink" data-a="cancelotp" onclick="location.hash='#connexion';location.reload()">${ic('left', 16)} Retour à la connexion</button>`
+const backLink = `<button type="button" class="alink" data-a="cancelotp">${ic('left', 16)} Retour à la connexion</button>`
 function forgotView(tab = 'mail') {
   $('#app').innerHTML = authShell(`<h2>Mot de passe oublié</h2><p class="sub">Choisissez une méthode. Pour votre sécurité, aucun mot de passe n'est jamais envoyé par e-mail.</p>
     <div class="rcvt"><button type="button" class="${tab === 'mail' ? 'on' : ''}" data-rtab="mail">${ic('mail', 15)} Lien par e-mail</button><button type="button" class="${tab === 'code' ? 'on' : ''}" data-rtab="code">${ic('key', 15)} Code de récupération</button></div>
@@ -458,7 +463,7 @@ function forgotView(tab = 'mail') {
   $('#rcvf').onsubmit = async e => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)), btn = e.target.querySelector('.abtn'); btn.disabled = true
     try { if (tab === 'mail') { const r = await api('/password/forgot', { email: f.email }); authMsg(esc(r.message), true); e.target.querySelector('input').disabled = true; btn.hidden = true }
       else { if (f.password !== f.password2) throw new Error('Les deux mots de passe ne correspondent pas'); const r = await api('/password/recover-code', { email: f.email, code: f.code, password: f.password })
-        $('#app').innerHTML = authShell(`<h2>Compte récupéré</h2><div class="otpok">${ic('check', 16)} Votre mot de passe a été changé et toutes les sessions ouvertes ont été fermées.</div><p class="sub">Ce code de récupération ne fonctionne plus. Il vous en reste <b>${r.codes_left}</b>.${r.mfa_setup ? ' La double authentification vous sera demandée à la connexion.' : ''}</p>${r.codes_left < 3 ? `<p class="lghint">Générez de nouveaux codes dans <b>Mon profil</b> après la connexion.</p>` : ''}<button class="abtn" onclick="location.hash='#connexion';location.reload()">${ic('lock', 16)}<span>Se connecter</span></button>`) } }
+        $('#app').innerHTML = authShell(`<h2>Compte récupéré</h2><div class="otpok">${ic('check', 16)} Votre mot de passe a été changé et toutes les sessions ouvertes ont été fermées.</div><p class="sub">Ce code de récupération ne fonctionne plus. Il vous en reste <b>${r.codes_left}</b>.${r.mfa_setup ? ' La double authentification vous sera demandée à la connexion.' : ''}</p>${r.codes_left < 3 ? `<p class="lghint">Générez de nouveaux codes dans <b>Mon profil</b> après la connexion.</p>` : ''}<button class="abtn" data-tologin="1">${ic('lock', 16)}<span>Se connecter</span></button>`) } }
     catch (x) { authMsg(esc(x.message)) } finally { btn.disabled = false } } }
 async function resetView(token) {
   const app = $('#app'); let info = null; try { info = await api('/password/check', { token }) } catch (x) { info = { err: x.message } }
@@ -466,7 +471,7 @@ async function resetView(token) {
   app.innerHTML = authShell(`<h2>Nouveau mot de passe</h2><p class="sub">Bonjour ${esc(info.name)}, choisissez le nouveau mot de passe du compte <b>${esc(info.email)}</b>.</p><form class="af lgf" id="rstf">${pwFields}<div class="aerr" id="authErr" role="alert" hidden></div><button class="abtn">${ic('check', 16)}<span>Enregistrer</span></button></form>${backLink}`)
   $('#rstf').onsubmit = async e => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)), btn = e.target.querySelector('.abtn'); btn.disabled = true
     try { if (f.password !== f.password2) throw new Error('Les deux mots de passe ne correspondent pas'); const r = await api('/password/reset', { token, password: f.password }); history.replaceState(null, '', location.pathname + '#connexion')
-      app.innerHTML = authShell(`<h2>Mot de passe changé</h2><div class="otpok">${ic('check', 16)} C'est fait. Toutes les sessions ouvertes sur ce compte ont été fermées.</div>${r.mfa_setup ? '<p class="sub">La double authentification vous sera demandée à la connexion.</p>' : ''}<button class="abtn" onclick="location.reload()">${ic('lock', 16)}<span>Se connecter</span></button>`) }
+      app.innerHTML = authShell(`<h2>Mot de passe changé</h2><div class="otpok">${ic('check', 16)} C'est fait. Toutes les sessions ouvertes sur ce compte ont été fermées.</div>${r.mfa_setup ? '<p class="sub">La double authentification vous sera demandée à la connexion.</p>' : ''}<button class="abtn" data-reload="1">${ic('lock', 16)}<span>Se connecter</span></button>`) }
     catch (x) { authMsg(esc(x.message)); btn.disabled = false } } }
 document.addEventListener('click', e => { if (!e.target.closest('[data-lgforgot-old]')) return; const a = $('#authErr'); if (a) { a.classList.add('info'); a.innerHTML = '<b>Mot de passe oublié ?</b> Pour votre sécurité, il n\'est pas envoyé par e-mail : demandez à l\'administrateur ou au propriétaire de le réinitialiser (page Utilisateurs → Réinitialiser le mot de passe). Vous recevrez un mot de passe temporaire à changer à la connexion.'; a.hidden = false } })
 document.addEventListener('click', async e => {
