@@ -120,12 +120,23 @@ async function portal(preselect) {
       <button class="pub-cta" data-plan="trial">Démarrer l'essai gratuit</button></div>` : ''
   const step = (n, label, sub, state) => `<li class="pp-step ${state}"><span class="pp-num">${state === 'done' ? '✓' : n}</span><div><b>${label}</b><small>${sub}</small></div></li>`
   const prov = !!me.admin_provisioned   // super-admin déjà créé : on ne redemande plus de le créer
+  const clinicInitial = esc((me.clinic?.name || 'C').trim()[0] || 'C').toUpperCase()
+  const daysLeft = lic ? Math.max(0, Math.ceil((new Date(lic.ends_at) - Date.now()) / 86400000)) : 0
+  const statusTag = !lic ? 'Aucune licence active' : lic.plan === 'trial' ? 'Essai en cours' : lic.plan === 'free' ? 'Accès gratuit' : 'Abonnement actif'
+  // En-tête « héro » de l'espace abonnement embarqué : identité clinique + statut en un coup d'œil.
+  const embedHero = `<div class="pp-hero${lic ? '' : ' off'}">
+      <div class="pp-hero-id"><div class="pp-avatar lg">${clinicInitial}</div>
+        <div><h2>${esc(me.clinic?.name || 'Mon cabinet')}</h2><p>${esc(me.clinic?.email || '')}</p></div></div>
+      <div class="pp-hero-status">
+        <span class="pp-hero-tag${lic ? '' : ' warn'}">${statusTag}</span>
+        ${lic ? `<div class="pp-hero-days"><b>${daysLeft}</b> jour${daysLeft > 1 ? 's' : ''} restant${daysLeft > 1 ? 's' : ''}</div>
+          <small>jusqu'au ${fdate(lic.ends_at)}</small>` : `<small>Activez une formule pour utiliser le logiciel.</small>`}
+      </div></div>`
   app().innerHTML = shell(`<section class="pub-portal">
-    <div class="pp-head">
-      <div class="pp-id"><div class="pp-avatar">${esc((me.clinic?.name || 'C').trim()[0] || 'C').toUpperCase()}</div><div><h2>${esc(me.clinic?.name || 'Mon cabinet')}</h2><p class="muted">${esc(me.clinic?.email || '')}</p></div></div>
-      ${EMBED ? '' : '<button class="pub-ghost sm" data-pub="logout">Déconnexion</button>'}
+    ${EMBED ? embedHero : `<div class="pp-head">
+      <div class="pp-id"><div class="pp-avatar">${clinicInitial}</div><div><h2>${esc(me.clinic?.name || 'Mon cabinet')}</h2><p class="muted">${esc(me.clinic?.email || '')}</p></div></div>
     </div>
-    ${EMBED ? '' : `<ol class="pp-steps">
+    <ol class="pp-steps">
       ${step(1, 'Activer une licence', 'Essai ou abonnement', lic ? 'done' : 'on')}
       ${step(2, 'Créer le super-admin', 'Compte propriétaire', prov ? 'done' : (lic ? 'on' : ''))}
       ${step(3, 'Accéder à ma clinique', 'Connexion au logiciel', prov ? 'on' : '')}
