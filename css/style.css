@@ -1318,6 +1318,11 @@ a.qpi{text-decoration:none}.qpi.cons{border-color:#cfe9dd;background:#f6fcf9}.qp
 .pay-method.moncash .pm-tx small{color:rgba(255,255,255,.88)}
 .pay-method.moncash .pm-arr{color:rgba(255,255,255,.9)}
 .pay-method.moncash:hover{box-shadow:0 12px 26px -12px #b3121a}
+.pay-method.crypto{border-color:transparent;background:linear-gradient(135deg,#7b3fe4,#4f2bd1);color:#fff}
+.pay-method.crypto .pm-ic{background:rgba(255,255,255,.18)}
+.pay-method.crypto .pm-tx small{color:rgba(255,255,255,.88)}
+.pay-method.crypto .pm-arr{color:rgba(255,255,255,.9)}
+.pay-method.crypto:hover{box-shadow:0 12px 26px -12px #4f2bd1}
 .pay-method[disabled]{opacity:.65;cursor:default;transform:none;box-shadow:none}
 
 /* licences / banques / clé */

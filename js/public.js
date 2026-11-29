@@ -39,6 +39,7 @@ const planLabel = p => ({ trial: 'Essai gratuit 15 jours', free: 'Plan gratuit',
 // Mode « embarqué » : l'espace abonnement peut s'afficher À L'INTÉRIEUR du logiciel
 // (dans la zone principale #view, avec la barre latérale), au lieu du plein écran.
 let MOUNT_ID = 'app', EMBED = false
+let NP_INFO = null   // option paiement crypto (NOWPayments), renseignée depuis /api/account/me
 const app = () => document.getElementById(EMBED ? MOUNT_ID : 'app') || document.getElementById('app')
 const showErr = (id, m) => { const e = document.getElementById(id); if (e) { e.textContent = m; e.style.display = 'block' } }
 
@@ -100,6 +101,7 @@ async function portal(preselect) {
   app().innerHTML = shell(`<section class="pub-card"><p class="muted">Chargement de votre espace…</p></section>`, true)
   let me
   try { me = await sapi('/api/account/me', { auth: true }) } catch (e) { if (e.status === 401) { clearToken(); return auth('login') } return app().innerHTML = shell(`<section class="pub-card"><div class="err" style="display:block">${esc(e.message)}</div></section>`, true) }
+  NP_INFO = me.nowpayments || null
   const prices = await sapi('/api/prices').catch(() => ({}))
   const lic = (me.licenses || []).find(l => l.status === 'active')
   const licHtml = (me.licenses || []).length ? (me.licenses || []).map(l => `<div class="pp-lic">
@@ -211,7 +213,10 @@ async function choosePlan(plan) {
 function pay(plan, amount, currency) {
   const mcIcon = `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="rgba(255,255,255,.2)"/><path d="M9.5 7.5l6 4.5-6 4.5z" fill="#fff"/></svg>`
   const bankIcon = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l9-5 9 5"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8"/><path d="M3 20h18"/></svg>`
+  const cryptoIcon = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4m0 0h4.3a2 2 0 0 1 0 4H9.5m0-8V6.5m0 11V16m2-9.5V6m0 12v-.5"/></svg>`
   const arr = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>`
+  const cryptoOn = !!(NP_INFO && NP_INFO.enabled)
+  const cryptoBtn = cryptoOn ? `<button class="pay-method crypto" id="pay-np"><span class="pm-ic">${cryptoIcon}</span><span class="pm-tx"><b>Payer en crypto</b><small>Bitcoin, USDT et autres — via NOWPayments</small></span><span class="pm-arr">${arr}</span></button>` : ''
   app().innerHTML = shell(`<section class="pub-card pay-card">
     <div class="pay-head"><span class="pay-tag">Abonnement</span><h2>${esc(planLabel(plan))}</h2>
       <div class="pay-amount">${money(amount, currency)}</div>
@@ -219,6 +224,7 @@ function pay(plan, amount, currency) {
     <div class="err" id="pay-err" style="display:none"></div>
     <button class="pay-method moncash" id="pay-mc"><span class="pm-ic">${mcIcon}</span><span class="pm-tx"><b>Payer avec MonCash</b><small>Paiement mobile instantané</small></span><span class="pm-arr">${arr}</span></button>
     <button class="pay-method vir" id="pay-vir"><span class="pm-ic">${bankIcon}</span><span class="pm-tx"><b>Virement bancaire</b><small>Payer par virement, avec preuve à joindre</small></span><span class="pm-arr">${arr}</span></button>
+    ${cryptoBtn}
     <p class="muted center mt"><button class="pub-link" data-pub="portal">← Retour à mon espace</button></p></section>`)
   const mc = document.getElementById('pay-mc'), vir = document.getElementById('pay-vir')
   mc.onclick = async () => { mc.disabled = true; const lbl = mc.querySelector('b'); lbl.textContent = 'Redirection vers MonCash…'
@@ -226,6 +232,10 @@ function pay(plan, amount, currency) {
     catch (ex) { showErr('pay-err', ex.message); mc.disabled = false; lbl.textContent = 'Payer avec MonCash' } }
   vir.onclick = async () => { vir.disabled = true
     try { const v = await sapi('/api/account/pay/virement', { auth: true, body: { plan } }); bank(v, plan) } catch (ex) { showErr('pay-err', ex.message); vir.disabled = false } }
+  const np = document.getElementById('pay-np')
+  if (np) np.onclick = async () => { np.disabled = true; const lbl = np.querySelector('b'); lbl.textContent = 'Préparation du paiement crypto…'
+    try { const p = await sapi('/api/account/pay/nowpayments', { auth: true, body: { plan } }); location.href = p.invoice_url }
+    catch (ex) { showErr('pay-err', ex.message); np.disabled = false; lbl.textContent = 'Payer en crypto' } }
 }
 
 async function bank(v, plan) {
