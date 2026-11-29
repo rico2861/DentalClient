@@ -164,11 +164,10 @@ function toLogin(msg) { try { if (msg) sessionStorage.setItem('dl_msg', msg) } c
 // puis on vérifie la session en arrière-plan. Évite l'écran blanc pendant le réveil du backend (Render).
 const bootSplash = () => `<div class="bootsplash"><div class="bslogo">D</div><b>Dental Assist</b><span class="lgspin" aria-hidden="true"></span></div>`
 async function boot() {
-  let hint = ''; try { hint = localStorage.getItem('dl_sess') || '' } catch {}
-  // Si une session est probable, on montre l'écran de chargement sur N'IMPORTE quelle page
-  // (sinon on verrait brièvement le login au rafraîchissement d'une page interne).
-  if (hint) $('#app').innerHTML = bootSplash()
-  else render()
+  // On garde l'écran de chargement neutre jusqu'à ce que /me réponde, sur TOUTES les pages :
+  // on ne sait pas encore si l'utilisateur est connecté, donc on ne rend ni le login ni le
+  // portail public (inscription) tant que l'état n'est pas connu — plus aucun flash au redémarrage.
+  $('#app').innerHTML = bootSplash()
   try { me = await api('/me'); try { localStorage.setItem('dl_sess', '1') } catch {} }
   catch { me = null; try { localStorage.removeItem('dl_sess') } catch {} }
   render()
