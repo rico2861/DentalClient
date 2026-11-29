@@ -22,6 +22,9 @@ const benefitIcons = {
   card: sv('<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18"/><path d="M7 15h4"/>')
 }
 const lockIcon = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg>'
+const copyIc = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>'
+const checkIc = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>'
+const bankBigIc = '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l9-5 9 5"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8"/><path d="M3 20h18"/></svg>'
 
 async function sapi(path, { body, auth, method } = {}) {
   const h = { 'Content-Type': 'application/json' }
@@ -40,6 +43,29 @@ const planLabel = p => ({ trial: 'Essai gratuit 15 jours', free: 'Plan gratuit',
 // (dans la zone principale #view, avec la barre latérale), au lieu du plein écran.
 let MOUNT_ID = 'app', EMBED = false
 let NP_INFO = null   // option paiement crypto (NOWPayments), renseignée depuis /api/account/me
+
+// ── Retour visuel instantané : spinner dans un bouton + réactivation au retour ──
+// Donne immédiatement l'impression que « ça marche » (masque la latence MonCash) et
+// corrige le bouton figé/pâle après un retour arrière depuis la passerelle MonCash.
+function spin(btn, txt) {
+  if (!btn || btn.dataset.loading) return
+  btn.dataset.loading = '1'; btn.dataset.orig = btn.innerHTML
+  btn.classList.add('is-loading'); btn.setAttribute('aria-busy', 'true'); btn.disabled = true
+  const label = txt == null ? ((btn.querySelector('b') || btn).textContent || '').trim() : txt
+  btn.innerHTML = `<span class="spin" aria-hidden="true"></span><span class="spin-tx">${esc(label)}</span>`
+  // Filet de sécurité : si aucune redirection n'a lieu (réseau lent, erreur avalée), on réactive.
+  btn._spinTimer = setTimeout(() => unspin(btn), 20000)
+}
+function unspin(btn) {
+  if (!btn || !btn.dataset.loading) return
+  clearTimeout(btn._spinTimer)
+  btn.innerHTML = btn.dataset.orig; delete btn.dataset.loading; delete btn.dataset.orig
+  btn.classList.remove('is-loading'); btn.removeAttribute('aria-busy'); btn.disabled = false
+}
+const unspinAll = () => document.querySelectorAll('.is-loading').forEach(unspin)
+// bfcache (retour depuis MonCash) : la page est restaurée telle quelle → on réactive les boutons.
+window.addEventListener('pageshow', e => { if (e.persisted) unspinAll() })
+window.addEventListener('focus', unspinAll)
 const app = () => document.getElementById(EMBED ? MOUNT_ID : 'app') || document.getElementById('app')
 const showErr = (id, m) => { const e = document.getElementById(id); if (e) { e.textContent = m; e.style.display = 'block' } }
 
@@ -159,7 +185,7 @@ async function portal(preselect) {
       <p class="muted center">Votre super-admin est déjà créé. Ouvrez le logiciel et connectez-vous (onglet Personnel avec e-mail + mot de passe, ou onglet Propriétaire avec votre clé).</p>
       <button class="pub-cta wfull lg" data-pub="signin">Accéder à ma clinique</button></div>` : ''}
     </section>`, true)
-  document.querySelectorAll('[data-plan]').forEach(b => b.onclick = () => choosePlan(b.dataset.plan))
+  document.querySelectorAll('[data-plan]').forEach(b => b.onclick = () => { spin(b, 'Préparation…'); choosePlan(b.dataset.plan) })
   document.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => { navigator.clipboard?.writeText(b.dataset.copy).then(() => { b.textContent = 'Copié ✓'; setTimeout(() => b.textContent = 'Copier', 1500) }).catch(() => {}) })
   document.querySelectorAll('[data-dl]').forEach(b => b.onclick = () => {
     const content = `DENTAL ASSIST — Clé de licence\r\n\r\nClinique : ${me.clinic?.name || ''}\r\nClé de licence : ${b.dataset.dl}\r\n\r\n⚠ GARDEZ CETTE CLÉ SECRÈTE — elle donne accès à votre clinique.\r\n\r\nPour ouvrir le logiciel :\r\n 1. Créez votre super-admin depuis « Mon abonnement ».\r\n 2. Connectez-vous à l'onglet « Propriétaire » avec cette clé (code par e-mail),\r\n    ou à l'onglet « Personnel » avec l'e-mail + mot de passe du super-admin.`
@@ -207,7 +233,7 @@ async function choosePlan(plan) {
     if (r.license_key) return portal()
     if (r.needs_payment) return pay(plan, r.amount, r.currency)
     portal()
-  } catch (e) { if (e.status === 401) { clearToken(); auth('login') } else showErr('p-err', e.message) }
+  } catch (e) { unspinAll(); if (e.status === 401) { clearToken(); auth('login') } else showErr('p-err', e.message) }
 }
 
 function pay(plan, amount, currency) {
@@ -227,35 +253,67 @@ function pay(plan, amount, currency) {
     ${cryptoBtn}
     <p class="muted center mt"><button class="pub-link" data-pub="portal">← Retour à mon espace</button></p></section>`)
   const mc = document.getElementById('pay-mc'), vir = document.getElementById('pay-vir')
-  mc.onclick = async () => { mc.disabled = true; const lbl = mc.querySelector('b'); lbl.textContent = 'Redirection vers MonCash…'
+  mc.onclick = async () => { spin(mc, 'Connexion à MonCash…')
     try { const p = await sapi('/api/account/pay/moncash', { auth: true, body: { plan } }); location.href = p.redirectUrl }
-    catch (ex) { showErr('pay-err', ex.message); mc.disabled = false; lbl.textContent = 'Payer avec MonCash' } }
-  vir.onclick = async () => { vir.disabled = true
-    try { const v = await sapi('/api/account/pay/virement', { auth: true, body: { plan } }); bank(v, plan) } catch (ex) { showErr('pay-err', ex.message); vir.disabled = false } }
+    catch (ex) { unspin(mc); showErr('pay-err', ex.message) } }
+  vir.onclick = async () => { spin(vir, 'Ouverture…')
+    try { const v = await sapi('/api/account/pay/virement', { auth: true, body: { plan } }); bank(v, plan) } catch (ex) { unspin(vir); showErr('pay-err', ex.message) } }
   const np = document.getElementById('pay-np')
-  if (np) np.onclick = async () => { np.disabled = true; const lbl = np.querySelector('b'); lbl.textContent = 'Préparation du paiement crypto…'
+  if (np) np.onclick = async () => { spin(np, 'Préparation du paiement crypto…')
     try { const p = await sapi('/api/account/pay/nowpayments', { auth: true, body: { plan } }); location.href = p.invoice_url }
-    catch (ex) { showErr('pay-err', ex.message); np.disabled = false; lbl.textContent = 'Payer en crypto' } }
+    catch (ex) { unspin(np); showErr('pay-err', ex.message) } }
 }
 
 async function bank(v, plan) {
   let accounts = []; try { accounts = await sapi('/api/bank-accounts') } catch {}
-  app().innerHTML = shell(`<section class="pub-card"><h2>Virement bancaire</h2>
-    <p class="muted">Montant : <strong>${money(v.amount, v.currency)}</strong> · Référence : <strong>${esc(v.reference || v.ref || '')}</strong>. Effectuez le virement puis téléversez la preuve ; votre licence s'active après vérification.</p>
-    ${accounts.length ? accounts.map(b => `<div class="pub-bank"><span>${esc(b.bank_name)}</span><strong>${esc(b.number)}</strong>${b.holder ? `<small>${esc(b.holder)}</small>` : ''}</div>`).join('') : '<p class="muted">Les coordonnées bancaires vous seront communiquées par le support.</p>'}
+  const ref = v.reference || v.ref || ''
+  const copyBtn = (val, lbl) => `<button class="vir-copy" data-vcopy="${esc(val)}" title="Copier ${esc(lbl)}">${copyIc}</button>`
+  const acctCard = b => {
+    const rows = [
+      ['Banque', b.bank_name, false],
+      ['Type de compte', b.account_type || '—', false],
+      ['N° de compte', b.number, true],
+      ['Titulaire', b.holder, false],
+      ['Devise', b.currency || 'HTG', false]
+    ].filter(r => r[1] && r[1] !== '—' || r[0] === 'Type de compte')
+    return `<div class="vir-acct">
+      <div class="vir-acct-top"><span class="vir-bankname">${esc(b.bank_name)}</span>${b.account_type ? `<span class="vir-chip">${esc(b.account_type)}</span>` : ''}</div>
+      <dl class="vir-rows">${rows.map(([k, val, cp]) => `<div class="vir-row"><dt>${esc(k)}</dt><dd>${cp ? `<span class="vir-num">${esc(val)}</span>${copyBtn(val, k)}` : esc(val)}</dd></div>`).join('')}</dl>
+    </div>`
+  }
+  app().innerHTML = shell(`<section class="pub-card vir-card">
+    <div class="vir-head">
+      <span class="vir-ic">${bankBigIc}</span>
+      <h2>Virement bancaire</h2>
+      <p class="muted">Effectuez le virement du montant exact, puis téléversez la preuve. Votre licence s'active dès la vérification par le support.</p>
+    </div>
+    <div class="vir-summary">
+      <div class="vir-sum-item"><span>Formule</span><b>${esc(planLabel(plan))}</b></div>
+      <div class="vir-sum-item big"><span>Montant à virer</span><b>${money(v.amount, v.currency)}</b></div>
+      <div class="vir-sum-item"><span>Référence à indiquer</span><b class="vir-refline">${esc(ref)} ${ref ? copyBtn(ref, 'la référence') : ''}</b></div>
+    </div>
+    <div class="vir-note">${infoIcon}<span>Indiquez impérativement la référence <b>${esc(ref)}</b> dans le motif du virement : elle permet d'associer votre paiement à votre compte.</span></div>
+    <h3 class="vir-ttl">Compte${accounts.length > 1 ? 's' : ''} où effectuer le virement</h3>
+    ${accounts.length ? accounts.map(acctCard).join('') : '<p class="muted">Les coordonnées bancaires vous seront communiquées par le support.</p>'}
     <div class="err" id="pay-err" style="display:none"></div>
-    <div class="fld"><label>Preuve de virement (image ou PDF)</label><input id="vir-file" type="file" accept="image/*,application/pdf"></div>
-    <button class="pub-cta wfull" id="vir-send">Envoyer la preuve</button>
+    <div class="vir-upload">
+      <label class="vir-ttl2">Preuve de virement <small>(photo, capture ou PDF)</small></label>
+      <input id="vir-file" type="file" accept="image/*,application/pdf" class="vir-file">
+    </div>
+    <button class="pub-cta wfull lg" id="vir-send">Envoyer la preuve</button>
     <p class="muted center mt"><button class="pub-link" data-pub="portal">← Retour à mon espace</button></p></section>`)
+  document.querySelectorAll('[data-vcopy]').forEach(b => b.onclick = () => {
+    navigator.clipboard?.writeText(b.dataset.vcopy).then(() => { b.classList.add('ok'); const o = b.innerHTML; b.innerHTML = checkIc; setTimeout(() => { b.innerHTML = o; b.classList.remove('ok') }, 1400) }).catch(() => {})
+  })
   document.getElementById('vir-send').onclick = async e => {
     const f = document.getElementById('vir-file').files[0]
     if (!f) return showErr('pay-err', 'Choisissez le fichier de preuve.')
-    e.target.disabled = true
+    spin(e.currentTarget, 'Envoi…')
     try {
       const b64 = await new Promise((res, rej) => { const rd = new FileReader(); rd.onload = () => res(rd.result); rd.onerror = rej; rd.readAsDataURL(f) })
       await sapi('/api/account/pay/proof', { auth: true, body: { payment_id: v.payment_id, filename: f.name, contentType: f.type, dataBase64: b64 } })
-      app().innerHTML = shell(`<section class="pub-card"><h2>Preuve envoyée</h2><p class="muted">Merci. Votre paiement sera vérifié par le support ; votre licence s'activera après confirmation.</p><button class="pub-cta wfull" data-pub="portal">Retour à mon espace</button></section>`)
-    } catch (ex) { e.target.disabled = false; showErr('pay-err', ex.message) }
+      app().innerHTML = shell(`<section class="pub-card"><div class="pub-ok"><div class="mark">✓</div><h2>Preuve envoyée</h2></div><p class="muted center">Merci. Votre paiement sera vérifié par le support ; votre licence s'activera après confirmation.</p><button class="pub-cta wfull" data-pub="portal">Retour à mon espace</button></section>`)
+    } catch (ex) { unspin(e.currentTarget); showErr('pay-err', ex.message) }
   }
 }
 
