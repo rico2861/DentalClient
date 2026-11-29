@@ -1533,3 +1533,20 @@ a.qpi{text-decoration:none}.qpi.cons{border-color:#cfe9dd;background:#f6fcf9}.qp
 .tx-badge.wait{background:#fef9c3;color:#854d0e}
 .tx-badge.bad{background:#fee2e2;color:#b91c1c}
 .tx-badge.muted{background:#eef2f7;color:#64748b}
+
+/* ── Durcissement responsive du portail abonnement (mobile) ── */
+@media(max-width:560px){
+  .pub-portal,.subembed .pub-portal{max-width:100%}
+  .pub-card.pp-sec{padding:16px}
+  .pub-plans{grid-template-columns:1fr}
+  .pp-hero{flex-direction:column;align-items:flex-start;gap:12px}
+  .pp-hero-status{align-items:flex-start;text-align:left}
+  .pay-card{max-width:100%}
+  .pay-method{width:100%}
+  .pay-amount{font-size:26px}
+  .vir-card{max-width:100%}
+  .tx-tbl{font-size:12px}
+  .pp-lic-key{flex-direction:column;align-items:stretch}
+  .pp-lic-key code{word-break:break-all}
+  .pp-copy,.pp-copy.alt{width:100%}
+}

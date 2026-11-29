@@ -158,8 +158,19 @@ const NAV = [['finance', 'Vue financière', 'view_finances', 'finances', 'chart'
 const isAdmin = () => !!me && (me.role === 'OWNER' || String(me.role).startsWith('ADMIN'))
 // Accès à une entrée du menu : 1 = tout le monde ; 'staff_stats' = statistiques des médecins (direction et finances uniquement)
 const allowed = n => (n[2] === 1 || (n[2] === 'not_owner' ? me.role !== 'OWNER' : null) || (n[2] === 'owner_only' ? me.role === 'OWNER' : n[2] === 'staff_stats' ? can('view_salaries') || can('manage_users') : n[2] === 'admin_only' ? isAdmin() : n[2] === 'doctor_only' ? ['DENTIST', 'ADMIN_MEDICAL', 'OWNER'].includes(me.role) && can('edit_medical_records') : can(n[2])))
+// ISOLATION STRICTE : efface tout cache de DONNÉES local (patients récents, recommandations…)
+// en ne gardant que les préférences d'affichage. Empêche qu'un autre utilisateur/clinique
+// sur le même navigateur voie, même un instant, des données qui ne sont pas les siennes.
+function purgeDataCache() {
+  try {
+    const keep = k => /^(dl_side_mini|dl_cal_view|dl_odo_flat|dl_theme|dl_email|dl_sess|dl_uid)$/.test(k)
+    const kill = []
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('dl_') && !keep(k)) kill.push(k) }
+    kill.forEach(k => { try { localStorage.removeItem(k) } catch {} })
+  } catch {}
+}
 // déconnexion (bouton, inactivité, session expirée) : adresse #connexion et rechargement complet (aucun état de la session précédente ne reste)
-function toLogin(msg) { try { if (msg) sessionStorage.setItem('dl_msg', msg) } catch {} try { localStorage.removeItem('dl_sess') } catch {} me = null; challenge = null; history.replaceState(null, '', location.pathname + '#connexion'); location.reload() }
+function toLogin(msg) { try { if (msg) sessionStorage.setItem('dl_msg', msg) } catch {} try { localStorage.removeItem('dl_sess'); localStorage.removeItem('dl_uid'); purgeDataCache() } catch {} me = null; challenge = null; history.replaceState(null, '', location.pathname + '#connexion'); location.reload() }
 // Démarrage : on AFFICHE tout de suite (login, ou court écran de chargement si une session est probable),
 // puis on vérifie la session en arrière-plan. Évite l'écran blanc pendant le réveil du backend (Render).
 const bootSplash = () => `<div class="bootsplash"><div class="bslogo">D</div><b>Dental Assist</b><span class="lgspin" aria-hidden="true"></span></div>`
@@ -171,6 +182,9 @@ async function boot() {
   $('#app').innerHTML = bootSplash()
   try { me = await api('/me'); try { localStorage.setItem('dl_sess', '1') } catch {} }
   catch { me = null; try { localStorage.removeItem('dl_sess') } catch {} }
+  // Isolation : si l'identité connectée a changé (autre utilisateur/clinique sur ce navigateur),
+  // on purge TOUT cache de données local AVANT le moindre affichage — jamais de fuite inter-clinique.
+  try { const uid = me && me.id != null ? String(me.id) : ''; if (localStorage.getItem('dl_uid') !== uid) { purgeDataCache(); if (uid) localStorage.setItem('dl_uid', uid); else localStorage.removeItem('dl_uid') } } catch {}
   // Durée minimale d'affichage : on laisse le logo visible un court instant (anti-clignotement).
   const MIN = 750, dt = Date.now() - t0; if (dt < MIN) await new Promise(r => setTimeout(r, MIN - dt))
   render()
@@ -283,23 +297,7 @@ const views = {
         return `<tr data-pi="1"><td>${fmt(r.effective_at)}${i === 0 ? ' <span class="badge st-ok">en vigueur</span>' : ''}</td><td class="r"><b>${N(r.rate)} HTG</b></td><td class="r">${prev ? `<span class="${d > 0 ? 'neg' : d < 0 ? 'pos' : 'muted'}">${d > 0 ? '+' : ''}${N(d)}</span>` : '—'}</td><td>${esc(r.by)}</td><td>${esc(r.justification) || '<span class="muted">—</span>'}</td></tr>` }).join('') || '<tr><td colspan="5">Aucun taux enregistré.</td></tr>'}</table></div></div>` },
   async users() { const [rows, rm] = await Promise.all([api('/users'), api('/roles').catch(() => null)]); usersCache = rows
     // ── qui voit quoi : chaque entrée du menu, rôle par rôle (mêmes règles que le menu) ──
-    const accessCard = (() => { if (!rm?.roles) return ''
-      const RL = ['OWNER', 'ADMIN', 'ADMIN_MEDICAL', 'ADMIN_FINANCIER', 'DENTIST', 'DENTAL_ASSISTANT', 'SECRETARY', 'ACCOUNTANT', 'STOCK_MANAGER'].filter(r => rm.roles[r])
-      const byKey = Object.fromEntries(NAV.map(n => [n[0], n]))
-      const okFor = (n, role) => { const P = new Set(rm.roles[role] || []), adm = role === 'OWNER' || role.startsWith('ADMIN'); return n[2] === 1 || (n[2] === 'not_owner' ? role !== 'OWNER' : n[2] === 'owner_only' ? role === 'OWNER' : n[2] === 'staff_stats' ? P.has('view_salaries') || P.has('manage_users') : n[2] === 'admin_only' ? adm : n[2] === 'doctor_only' ? ['DENTIST', 'ADMIN_MEDICAL', 'OWNER'].includes(role) && P.has('edit_medical_records') : P.has(n[2])) }
-      const cell = (k, role) => { const ks = TABS[k] ? TABS[k].map(t => t[0]) : [k], ok = ks.filter(x => byKey[x] && okFor(byKey[x], role)); return !ok.length ? '<td class="am no">—</td>' : ok.length === ks.length ? `<td class="am ok">${ic('check', 14)}</td>` : `<td class="am part" title="${esc(ok.map(x => (TABS[k].find(t => t[0] === x) || [])[1]).join(', '))}">partiel</td>` }
-      const label = k => TABS[k] ? LEAD[k][0] : byKey[k]?.[1] || k
-      const count = r => rows.filter(u => u.role === r && u.status === 'active').length
-      const recs = []
-      const staff0 = rows.filter(u => u.status === 'active' && (u.role === 'STAFF' || !rm.roles[u.role]?.length) && u.role !== 'OWNER'); if (staff0.length) recs.push({ icon: 'alert', tone: 'warn', text: `<b>${staff0.map(u => esc(u.first_name + ' ' + u.last_name)).join(', ')}</b> : rôle sans accès métier (seulement tableau de bord, tarifs et rapports). Attribuez le rôle correspondant au poste.` })
-      const admins = rows.filter(u => u.status === 'active' && String(u.role).startsWith('ADMIN')).length; if (admins > 3) recs.push({ icon: 'shield', tone: 'warn', text: `${admins} comptes administrateurs actifs : limitez-les au strict nécessaire (chaque administrateur voit des données sensibles).` })
-      if (!count('SECRETARY') && !count('DENTAL_ASSISTANT')) recs.push({ icon: 'users', text: 'Aucun compte Secrétaire ni Assistant(e) : créez-en un pour gérer l\'accueil et la salle d\'attente sans donner accès aux finances.' })
-      if (!count('ACCOUNTANT') && !count('ADMIN_FINANCIER')) recs.push({ icon: 'briefcase', text: 'Personne n\'est chargé des finances : la facturation, la caisse et la paie ne sont gérées que par la direction. Un compte Comptable peut s\'en occuper sans accès aux dossiers médicaux.' })
-      recs.push({ icon: 'lock', text: 'Principe du moindre accès : chaque rôle ne voit que les pages de son travail. Les salaires et commissions ne sont visibles que par la direction, l\'administration financière et la comptabilité.' })
-      return `<div class="card accc"><div class="chd"><h3>${ic('shield', 18)}Qui voit quoi</h3><span class="muted" style="font-size:12.5px">accès au menu selon le rôle</span></div>
-        <details class="vdt amd"><summary>Voir le tableau des accès par rôle</summary><div class="tw"><table class="ptable amx"><tr><th>Section · page</th>${RL.map(r => `<th class="r" title="${esc(ROLE_L[r] || r)}">${esc((ROLE_L[r] || r).replace('Administrateur', 'Admin.').replace('Gestionnaire de stock', 'Stock'))}<small>${count(r)} actif(s)</small></th>`).join('')}</tr>
-        ${GROUPS.map(([g, keys]) => `<tr class="amg"><td colspan="${RL.length + 1}">${esc(g)}</td></tr>` + keys.map(k => `<tr><td>${esc(label(k))}${TABS[k] ? `<small class="muted"> · ${TABS[k].map(t => t[1]).join(', ')}</small>` : ''}</td>${RL.map(r => cell(k, r)).join('')}</tr>`).join('')).join('')}</table></div></details>
-        ${tipsHtml(recs, 'Recommandations sur les accès')}</div>` })()
+    const accessCard = ''  // Section « Qui voit quoi » retirée à la demande.
     // accès depuis les autres appareils du même réseau (ordinateurs, tablettes, téléphones)
     const ST = { active: ['Actif', 'st-ok'], blocked: ['Bloqué', 'st-off'], disabled: ['Désactivé', 'st-done'] }, staff = rows.filter(u => u.role !== 'OWNER' && u.status === 'active'), nopay = staff.filter(u => !payLabel(u)), owner = me.role === 'OWNER'
     const f = usersFilter, list = rows.filter(u => (f === 'all' || (f === 'blocked' ? u.status !== 'active' : f === 'nopay' ? u.role !== 'OWNER' && !payLabel(u) : u.status === 'active')))
