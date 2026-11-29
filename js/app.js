@@ -31,7 +31,7 @@ async function api(p, body, method, extra = {}) {
   const r = await fetch('/api' + p, { method: method || (body ? 'POST' : 'GET'), headers: { 'Content-Type': 'application/json', ...extra }, body: body ? JSON.stringify(body) : undefined })
   const j = await r.json().catch(() => ({}))
   if (r.status === 428 && (j.code === 'REAUTH_REQUIRED' || j.code === 'REASON_REQUIRED')) { const h = await askGuard(j); if (!h) throw Object.assign(new Error('Modification annulée'), { code: 'CANCELLED', status: 428 }); return api(p, body, method, { ...extra, ...h }) }
-  if (!r.ok) { if (r.status === 401 && me) { toLogin(j.code === 'IDLE_TIMEOUT' ? '' : (j.error || 'Session terminée : reconnectez-vous')) } else if (j.code === 'TWOFA_SETUP_REQUIRED' || j.code === 'PASSWORD_CHANGE_REQUIRED') boot(); if (r.status === 503 && j.code === 'MAINTENANCE') toast(j.error)
+  if (!r.ok) { if (r.status === 401 && me) { toLogin(j.code === 'IDLE_TIMEOUT' ? '' : (j.error || 'Session terminée : reconnectez-vous')) } else if (j.code === 'TWOFA_SETUP_REQUIRED' || j.code === 'PASSWORD_CHANGE_REQUIRED' || j.code === 'EMAIL_VERIFY_REQUIRED') boot(); if (r.status === 503 && j.code === 'MAINTENANCE') toast(j.error)
     if (r.status === 402 && j.code === 'SUBSCRIPTION') { const a = document.getElementById('app'); if (a) a.innerHTML = authShell(`<h2>Abonnement expiré</h2><p class="sub">${esc(j.error || '')}</p><button class="abtn" data-reload="1">${ic('lock', 16)}<span>Réessayer</span></button>`) }
     // fonction ajoutée par une mise à jour mais serveur pas encore redémarré
     const msg = r.status === 404 && j.error === 'Route inconnue' ? "Cette fonction vient d'être ajoutée : redémarrez le serveur (Ctrl + C puis npm start) pour l'activer." : j.error || 'Erreur'
@@ -256,6 +256,7 @@ function render() {
     <div class="lgalt"><span>Nouvelle clinique ?</span> <button type="button" class="alink" data-a="tosignup">Créer un compte</button></div>
 `) }
   if (me.must_change_password) return app.innerHTML = authShell(`<h2>Nouveau mot de passe</h2><p class="sub">Pour votre sécurité, remplacez le mot de passe temporaire. 12 caractères minimum, avec majuscule, minuscule, chiffre et caractère spécial ; sans votre nom ni mot courant.</p><form data-f="pw" class="af"><label>Mot de passe temporaire<input name="current" type="password" required autocomplete="current-password"></label><label>Nouveau mot de passe<input name="next" type="password" placeholder="10+ caractères, Aa1" required autocomplete="new-password"></label><div class="aerr" id="authErr" role="alert" hidden></div><button class="abtn">Enregistrer</button></form>`)
+  if (me.email_verify_required) { app.innerHTML = authShell(`<h2>Vérifiez votre adresse e-mail</h2><p class="sub">Pour sécuriser votre compte, confirmez l'adresse <b>${esc(me.email_masked || '')}</b>. Un code à usage unique vient d'y être envoyé (valable 10 minutes).</p><form data-f="everify" class="af"><label>Code reçu par e-mail<input name="code" inputmode="numeric" autocomplete="one-time-code" placeholder="123 456" required autofocus></label><div class="aerr" id="authErr" role="alert" hidden></div><button class="abtn">${ic('check', 16)}<span>Vérifier mon e-mail</span></button></form><button class="alink" data-a="evresend">${ic('mail', 16)} Renvoyer le code</button><button type="button" class="alink" data-a="logout">${ic('left', 16)} Se déconnecter</button>`); api('/email/verify/start', {}).then(r => { if (r && r.to) toast('Code envoyé à ' + r.to) }).catch(() => {}); return }
   if (me.needs_2fa_setup) { app.innerHTML = '<div class="center card" id="v2fa"></div>'; V.mount2fa($('#v2fa')); return }
   const parts = location.hash.slice(1).split('/'), nv = NAV.find(n => n[3] === parts[0] || n[0] === parts[0]) || (parts[0] ? null : NAV[0]), h = nv?.[0]
   // Page inconnue ou non autorisée : on ne révèle rien, retour silencieux au tableau de bord
@@ -399,6 +400,7 @@ const submit = {
   async ownerlic(e) { const r = await api('/login/owner/request', { license: (F(e).license || '').trim() }); ownerChallenge = r.challenge; ownerEmail = r.email; render() },
   async ownerotp(e) { await api('/login/owner/verify', { challenge: ownerChallenge, code: F(e).code }); ownerChallenge = null; ownerEmail = null; history.replaceState(null, '', location.pathname + '#tableau-de-bord'); await boot() },
   async pw(e) { await api('/change-password', F(e)); toast('Mot de passe modifié'); history.replaceState(null, '', location.pathname + '#tableau-de-bord'); await boot() },
+  async everify(e) { await api('/email/verify/confirm', { code: (F(e).code || '').trim() }); toast('Adresse e-mail vérifiée'); history.replaceState(null, '', location.pathname + '#tableau-de-bord'); await boot() },
   async search(e) { search = F(e).q; page = 0; render() },
   async patient(e) { const r = await api('/patients', F(e)); toast('Patient créé — n° de dossier ' + r.file_number); search = r.file_number; page = 0; render() },
   async rate(e) { const r = await api('/rates', F(e)); toast(`Taux du jour appliqué : 1 $ US = ${r.rate.toLocaleString('fr-FR')} HTG`); render() },
@@ -490,6 +492,7 @@ document.addEventListener('click', async e => {
     if (a === 'tologin') { challenge = null; otpInfo = null; ownerChallenge = null; ownerEmail = null; history.replaceState(null, '', location.pathname + '#connexion'); render(); return }
     if (a === 'cancelotp') { challenge = null; otpInfo = null; render(); return }
     if (a === 'otpresend') { try { const r = await api('/login/resend', { challenge }); otpInfo = { ...otpInfo, email: r }; render(); toast('Nouveau code envoyé à ' + r.to) } catch (x) { otpInfo = { ...otpInfo, email: { sent: false, reason: x.message } }; render() } return }
+    if (a === 'evresend') { try { const r = await api('/email/verify/start', {}); toast('Nouveau code envoyé' + (r && r.to ? ' à ' + r.to : '')) } catch (x) { toast(x.message) } return }
     if (a === 'mode-owner') { authMode = 'owner'; render(); return }
     if (a === 'mode-staff') { authMode = 'staff'; ownerChallenge = null; ownerEmail = null; render(); return }
     if (a === 'ownerback') { ownerChallenge = null; ownerEmail = null; render(); return }
