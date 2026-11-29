@@ -44,6 +44,7 @@ export default function install({ $, esc, api, can, toast, render }) {
               <input type="hidden" name="logo" value="${esc(clin?.logo || '')}"></div>
             <div class="fg brandfields">
               <label class="s2">Nom de la clinique<input name="name" value="${esc(clin?.name || '')}" placeholder="Cabinet Dentaire…" required></label>
+              <label class="s2">Slogan <span class="muted">(facultatif)</span><input name="slogan" value="${esc(clin?.slogan || '')}" placeholder="ex. Votre sourire, notre priorité" maxlength="80"></label>
               <label>Téléphone<input name="phone" value="${esc(clin?.phone || '')}" placeholder="+509 …" inputmode="tel"></label>
               <label>E-mail de la clinique<input name="email" type="email" value="${esc(clin?.email || '')}" placeholder="clinique@exemple.com"></label>
               <label class="s2">Adresse<input name="address" value="${esc(clin?.address || '')}" placeholder="Rue, ville"></label>
@@ -89,7 +90,7 @@ export default function install({ $, esc, api, can, toast, render }) {
     async en2fa(e) { const r = await api('/2fa/enable', F(e)); ($('#tfa') || $('#v2fa')).innerHTML = `<h3 class="ok">Double authentification activée</h3><p><b>Codes de secours</b> — notez-les maintenant, ils ne seront plus affichés. Chacun ne sert qu'une fois si vous perdez votre téléphone :</p><pre style="background:#f1f5fb;padding:12px;border-radius:8px">${r.recovery_codes.join('\n')}</pre><button data-a="tfa-done">J'ai noté mes codes</button>` },
     async dis2fa(e) { await api('/2fa/disable', F(e)); toast('Double authentification désactivée'); location.reload() },
     async mailset(e) { const f = F(e); await api('/settings/mail', { host: f.host, port: f.port, user: f.user, pass: f.pass, from: f.from }, 'PUT'); toast("Serveur d'e-mail enregistré : envoyez un e-mail de test"); render() },
-    async clinicset(e) { const f = F(e); if (!f.name?.trim()) return toast('Le nom de la clinique est requis'); await api('/settings/clinic', { name: f.name, address: f.address, phone: f.phone, email: f.email, website: f.website, logo: f.logo }, 'PUT'); toast('Identité de la clinique enregistrée'); render() },
+    async clinicset(e) { const f = F(e); if (!f.name?.trim()) return toast('Le nom de la clinique est requis'); await api('/settings/clinic', { name: f.name, slogan: f.slogan, address: f.address, phone: f.phone, email: f.email, website: f.website, logo: f.logo }, 'PUT'); toast('Identité de la clinique enregistrée'); render() },
     async hyg(e) { const f = F(e), d = {}; for (const k of ['toothpaste_brand', 'toothpaste_type', 'brushing_frequency', 'other_habits']) d[k] = f[k]; for (const k of ['fluoride', 'whitening', 'sensitive', 'tartar_control', 'natural', 'flosses', 'mouthwash']) d[k] = k in f; await api(`/patients/${pid()}/hygiene`, d); toast('Hygiène enregistrée'); render() },
     async exam(e) { await api(`/patients/${pid()}/exams`, F(e)); toast('Examen enregistré'); render() },
     async req(e) { const f = F(e); await api('/purchase-requests', { note: f.note, items: lines(f.lines) }); toast('Demande envoyée'); render() }
