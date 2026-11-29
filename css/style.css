@@ -1291,6 +1291,10 @@ a.qpi{text-decoration:none}.qpi.cons{border-color:#cfe9dd;background:#f6fcf9}.qp
 .pub-plan strong{display:block;font-size:16px;color:var(--pink);margin-bottom:4px}
 .pub-plan .pp-price{display:block;font-size:17px;font-weight:600;color:var(--pbrand-d)}
 .pub-plan small{display:block;color:var(--pmut);font-size:12px;margin-top:4px}
+.pub-plan.best{position:relative;border-color:var(--pbrand);background:linear-gradient(180deg,color-mix(in srgb,var(--pbrand) 7%,var(--psurf)),var(--psurf));padding-top:26px}
+.pub-plan.best .pp-badge{position:absolute;top:-1px;right:-1px;background:var(--pbrand);color:#fff;font-size:11px;font-weight:700;letter-spacing:.02em;padding:3px 10px;border-radius:0 13px 0 12px}
+.pub-plan.best .pp-price{color:var(--pbrand-d);font-size:19px}
+.pub-plan small b{color:var(--pbrand-d)}
 
 /* licences / banques / clé */
 .pub-lic,.pub-bank{display:flex;align-items:center;gap:12px;justify-content:space-between;background:var(--pbg);border:1px solid var(--pline);border-radius:13px;padding:14px 16px;margin-bottom:10px;flex-wrap:wrap}
@@ -1387,7 +1391,7 @@ a.qpi{text-decoration:none}.qpi.cons{border-color:#cfe9dd;background:#f6fcf9}.qp
 .pp-step.done .pp-num{background:#dcfce7;color:#0a7d52;border-color:#bbf0d2}
 .pp-sec{margin:0 auto 16px}
 /* licences */
-.pp-lic{border:1px solid var(--pline);border-radius:14px;padding:14px 16px;margin-bottom:10px;background:var(--pbg)}
+.pp-lic{border:1px solid var(--pline);border-left:3px solid var(--pbrand);border-radius:14px;padding:14px 16px;margin-bottom:10px;background:var(--pbg)}
 .pp-lic-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
 .pp-lic-head b{font-size:15px}.pp-lic-head small{color:var(--pmut);font-size:12.5px;margin-left:auto}
 .pp-lic-key{display:flex;align-items:center;gap:8px}

@@ -35,7 +35,7 @@ async function sapi(path, { body, auth, method } = {}) {
   }
   return j
 }
-const planLabel = p => ({ trial: 'Essai gratuit 15 jours', '1m': 'Abonnement 1 mois', '1y': 'Abonnement 1 an' }[p] || p)
+const planLabel = p => ({ trial: 'Essai gratuit 15 jours', free: 'Plan gratuit', '1m': 'Abonnement 1 mois', '1y': 'Abonnement 1 an' }[p] || p)
 // Mode « embarqué » : l'espace abonnement peut s'afficher À L'INTÉRIEUR du logiciel
 // (dans la zone principale #view, avec la barre latérale), au lieu du plein écran.
 let MOUNT_ID = 'app', EMBED = false
@@ -106,7 +106,13 @@ async function portal(preselect) {
       <div class="pp-lic-head"><span class="badge ${l.status === 'active' ? 'ok' : 'bad'}">${l.status === 'active' ? 'Active' : 'Expirée'}</span><b>${planLabel(l.plan)}</b><small>échéance ${fdate(l.ends_at)}</small></div>
       <div class="pp-lic-key"><code>${esc(l.key)}</code><button class="pp-copy" data-copy="${esc(l.key)}">Copier</button><button class="pp-copy alt" data-dl="${esc(l.key)}">Télécharger</button></div>
       <p class="pp-secret">${lockIcon} <b>Gardez cette clé secrète</b> — elle donne accès à votre clinique. Ne la partagez pas.</p></div>`).join('') : ''
-  const paid = [['1m', '1 mois', money(prices.PRICE_1M || 1500)], ['1y', '1 an', money(prices.PRICE_1Y || 15000)]]
+  // Tarifs commerciaux (toujours fournis par le serveur ; défauts officiels en secours).
+  const PM = Number(prices.PRICE_1M) || 20000, PY = Number(prices.PRICE_1Y) || 200000, CUR = prices.currency || 'HTG'
+  const saveY = 12 * PM - PY   // économie annuelle vs 12 paiements mensuels
+  const planCards = `<div class="pub-plans">
+      <button class="pub-plan" data-plan="1m"><strong>Mensuel</strong><span class="pp-price">${money(PM, CUR)}</span><small>par mois · licence émise au paiement</small></button>
+      <button class="pub-plan best" data-plan="1y"><span class="pp-badge">Meilleure valeur</span><strong>Annuel</strong><span class="pp-price">${money(PY, CUR)}</span><small>par an${saveY > 0 ? ` · <b>économisez ${money(saveY, CUR)}</b>` : ''}</small></button>
+    </div>`
   const trialBanner = (!lic && !me.trial_used) ? `<div class="pub-trial">
       <span class="tg">Recommandé pour commencer</span>
       <h4>Essai gratuit — 15 jours</h4>
@@ -130,11 +136,11 @@ async function portal(preselect) {
       ${licHtml || '<p class="muted">Aucune licence active. Démarrez votre essai ou choisissez une formule ci-dessous.</p>'}
       ${trialBanner}
       ${!lic ? `<h3 class="pub-ttl">${me.trial_used ? 'Choisir une formule' : 'Ou passez directement à un abonnement'}</h3>
-        <div class="pub-plans">${paid.map(p => `<button class="pub-plan" data-plan="${p[0]}"><strong>${p[1]}</strong><span class="pp-price">${p[2]}</span><small>licence émise au paiement</small></button>`).join('')}</div>` : ''}
+        ${planCards}` : ''}
     </div>
     ${(lic && EMBED) ? `<div class="pub-card pp-sec"><h3 class="pub-ttl" style="margin-top:0">Renouveler ou changer de formule</h3>
       <p class="muted" style="margin:0 0 12px">Payez par MonCash ou virement. La nouvelle licence prend effet dès le paiement confirmé.</p>
-      <div class="pub-plans">${paid.map(p => `<button class="pub-plan" data-plan="${p[0]}"><strong>${p[1]}</strong><span class="pp-price">${p[2]}</span><small>licence émise au paiement</small></button>`).join('')}</div></div>` : ''}
+      ${planCards}</div>` : ''}
     ${(lic && !EMBED && !prov) ? `<div class="pub-card pp-sec">${superAdminCard(me)}</div>` : ''}
     ${(lic && !EMBED && prov) ? `<div class="pub-card pp-sec"><div class="pub-ok"><div class="mark">✓</div><h2>Tout est prêt</h2></div>
       <p class="muted center">Votre super-admin est déjà créé. Ouvrez le logiciel et connectez-vous (onglet Personnel avec e-mail + mot de passe, ou onglet Propriétaire avec votre clé).</p>
