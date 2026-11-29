@@ -1296,6 +1296,25 @@ a.qpi{text-decoration:none}.qpi.cons{border-color:#cfe9dd;background:#f6fcf9}.qp
 .pub-plan.best .pp-badge{position:absolute;top:-1px;right:-1px;background:var(--pbrand);color:#fff;font-size:11px;font-weight:700;letter-spacing:.02em;padding:3px 10px;border-radius:0 13px 0 12px}
 .pub-plan.best .pp-price{color:var(--pbrand-d);font-size:19px}
 .pub-plan small b{color:var(--pbrand-d)}
+/* Page de paiement */
+.pay-card{max-width:460px;margin:0 auto}
+.pay-head{text-align:center;margin-bottom:16px}
+.pay-tag{display:inline-block;background:var(--ptint);color:var(--pbrand-d);font-size:12px;font-weight:700;padding:4px 12px;border-radius:999px}
+.pay-head h2{margin:10px 0 2px}
+.pay-amount{font-size:30px;font-weight:800;color:var(--pbrand-d);letter-spacing:-.01em;margin:2px 0 6px}
+.pay-method{display:flex;align-items:center;gap:13px;width:100%;text-align:left;border:1.5px solid var(--pline);background:var(--psurf);border-radius:14px;padding:14px 16px;margin-top:12px;cursor:pointer;transition:transform .14s,box-shadow .14s,border-color .14s;color:var(--pink);font-family:inherit}
+.pay-method:hover{border-color:var(--pbrand);transform:translateY(-1px);box-shadow:0 10px 22px -15px var(--pbrand-d)}
+.pay-method .pm-ic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;flex:none}
+.pay-method .pm-tx{flex:1;display:flex;flex-direction:column;line-height:1.2;min-width:0}
+.pay-method .pm-tx b{font-size:15px}.pay-method .pm-tx small{color:var(--pmut);font-size:12.5px;margin-top:2px}
+.pay-method .pm-arr{color:var(--pmut);flex:none;display:grid}
+.pay-method.vir .pm-ic{background:var(--ptint);color:var(--pbrand-d)}
+.pay-method.moncash{border-color:transparent;background:linear-gradient(135deg,#e2231a,#b3121a);color:#fff}
+.pay-method.moncash .pm-ic{background:rgba(255,255,255,.18)}
+.pay-method.moncash .pm-tx small{color:rgba(255,255,255,.88)}
+.pay-method.moncash .pm-arr{color:rgba(255,255,255,.9)}
+.pay-method.moncash:hover{box-shadow:0 12px 26px -12px #b3121a}
+.pay-method[disabled]{opacity:.65;cursor:default;transform:none;box-shadow:none}
 
 /* licences / banques / clé */
 .pub-lic,.pub-bank{display:flex;align-items:center;gap:12px;justify-content:space-between;background:var(--pbg);border:1px solid var(--pline);border-radius:13px;padding:14px 16px;margin-bottom:10px;flex-wrap:wrap}

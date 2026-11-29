@@ -209,20 +209,23 @@ async function choosePlan(plan) {
 }
 
 function pay(plan, amount, currency) {
-  app().innerHTML = shell(`<section class="pub-card"><h2>Paiement — ${esc(planLabel(plan))}</h2>
-    <p class="muted">Montant : <strong>${money(amount, currency)}</strong>. Votre clé est générée dès le paiement confirmé, jamais avant.</p>
+  const mcIcon = `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="rgba(255,255,255,.2)"/><path d="M9.5 7.5l6 4.5-6 4.5z" fill="#fff"/></svg>`
+  const bankIcon = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l9-5 9 5"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8"/><path d="M3 20h18"/></svg>`
+  const arr = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>`
+  app().innerHTML = shell(`<section class="pub-card pay-card">
+    <div class="pay-head"><span class="pay-tag">Abonnement</span><h2>${esc(planLabel(plan))}</h2>
+      <div class="pay-amount">${money(amount, currency)}</div>
+      <p class="muted">Votre clé de licence est générée <b>dès le paiement confirmé</b>, jamais avant.</p></div>
     <div class="err" id="pay-err" style="display:none"></div>
-    <button class="pub-cta wfull" id="pay-mc">Payer avec MonCash</button>
-    <button class="pub-ghost wfull mt" id="pay-vir">Payer par virement bancaire</button>
+    <button class="pay-method moncash" id="pay-mc"><span class="pm-ic">${mcIcon}</span><span class="pm-tx"><b>Payer avec MonCash</b><small>Paiement mobile instantané</small></span><span class="pm-arr">${arr}</span></button>
+    <button class="pay-method vir" id="pay-vir"><span class="pm-ic">${bankIcon}</span><span class="pm-tx"><b>Virement bancaire</b><small>Payer par virement, avec preuve à joindre</small></span><span class="pm-arr">${arr}</span></button>
     <p class="muted center mt"><button class="pub-link" data-pub="portal">← Retour à mon espace</button></p></section>`)
-  document.getElementById('pay-mc').onclick = async e => {
-    e.target.disabled = true; e.target.textContent = 'Redirection vers MonCash…'
+  const mc = document.getElementById('pay-mc'), vir = document.getElementById('pay-vir')
+  mc.onclick = async () => { mc.disabled = true; const lbl = mc.querySelector('b'); lbl.textContent = 'Redirection vers MonCash…'
     try { const p = await sapi('/api/account/pay/moncash', { auth: true, body: { plan } }); location.href = p.redirectUrl }
-    catch (ex) { showErr('pay-err', ex.message); e.target.disabled = false; e.target.textContent = 'Payer avec MonCash' }
-  }
-  document.getElementById('pay-vir').onclick = async () => {
-    try { const v = await sapi('/api/account/pay/virement', { auth: true, body: { plan } }); bank(v, plan) } catch (ex) { showErr('pay-err', ex.message) }
-  }
+    catch (ex) { showErr('pay-err', ex.message); mc.disabled = false; lbl.textContent = 'Payer avec MonCash' } }
+  vir.onclick = async () => { vir.disabled = true
+    try { const v = await sapi('/api/account/pay/virement', { auth: true, body: { plan } }); bank(v, plan) } catch (ex) { showErr('pay-err', ex.message); vir.disabled = false } }
 }
 
 async function bank(v, plan) {

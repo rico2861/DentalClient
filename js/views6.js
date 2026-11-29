@@ -50,7 +50,7 @@ export default function install({ $, esc, api, can, toast, render }) {
               <label class="s2">Adresse<input name="address" value="${esc(clin?.address || '')}" placeholder="Rue, ville"></label>
               <label class="s2">Site ou page web<input name="website" value="${esc(clin?.website || '')}" placeholder="https://…"></label>
             </div></div>
-          <p class="hint" style="margin:8px 0">Logo PNG/JPG/WEBP/SVG (max ~280 Ko). Ces informations apparaissent sur vos reçus, documents et les e-mails envoyés à vos patients et à votre personnel.</p>
+          <p class="hint" style="margin:8px 0">Logo PNG, JPG, WEBP ou SVG (jusqu'à 10 Mo — l'image est automatiquement redimensionnée). Il apparaît sur vos reçus, documents PDF et les e-mails envoyés à vos patients et à votre personnel.</p>
           <button>${ic('check', 16)} Enregistrer l'identité</button></form>` : ''
       // Les réglages de sécurité de la clinique (déconnexion auto, 2FA imposée), les sessions actives
       // et l'historique des connexions ont été retirés du profil : la déconnexion par inactivité est
@@ -58,10 +58,20 @@ export default function install({ $, esc, api, can, toast, render }) {
       const ntCard = admin && nt.length ? `<div class="card"><div class="chd"><h3>${ic('bell', 18)}Alertes de sécurité</h3>${nt.some(n => n.unread) ? '<button class="sec bs" data-a="nread">Tout marquer comme lu</button>' : ''}</div><div class="dal">${nt.slice(0, 8).map(n => `<div class="dali ${n.unread ? '' : 'read'}"><span>${ic('bell', 14)}</span><div><b>${esc(n.title)}</b><small>${esc(n.text)} · ${fd(n.created_at)}</small></div></div>`).join('')}</div></div>` : ''
       const rcCard = `<div class="card" id="rccard"><div class="chd"><h3>${ic('key', 18)}Codes de récupération</h3><span class="muted">si vous perdez votre mot de passe ou l'accès à votre e-mail</span></div><div id="rcbody"><span class="muted">Chargement…</span></div></div>`
       $('#view').innerHTML = head + tips(recs) + forms + brandCard + mfaCard + rcCard + ntCard
+      const setLogo = v => { const h = $('#view input[name=logo]'); if (h) h.value = v; const p = $('#logoPrev'); if (p) p.innerHTML = `<img src="${v}" alt="logo">`; const rm = $('#view [data-a=logo-clear]'); if (rm) rm.hidden = false }
       const li = $('#view [data-logo]'); if (li) li.onchange = () => { const f = li.files[0]; if (!f) return
-        if (f.size > 286720) { toast('Logo trop lourd (max ~280 Ko). Choisissez une image plus petite.'); li.value = ''; return }
-        const rd = new FileReader(); rd.onload = () => { const v = String(rd.result); const h = $('#view input[name=logo]'); if (h) h.value = v
-          const p = $('#logoPrev'); if (p) p.innerHTML = `<img src="${v}" alt="logo">`; const rm = $('#view [data-a=logo-clear]'); if (rm) rm.hidden = false }; rd.readAsDataURL(f) }
+        if (f.size > 10 * 1024 * 1024) { toast('Image trop lourde (max 10 Mo).'); li.value = ''; return }
+        // SVG : vectoriel et léger → tel quel. Sinon on redimensionne à une taille standard (max 512 px)
+        // pour que n'importe quelle image (même grande) s'enregistre facilement et reste nette.
+        if (f.type === 'image/svg+xml') { const rd = new FileReader(); rd.onload = () => setLogo(String(rd.result)); rd.readAsDataURL(f); return }
+        const url = URL.createObjectURL(f), img = new Image()
+        img.onload = () => { URL.revokeObjectURL(url); const MAX = 512; let w = img.naturalWidth, h = img.naturalHeight; const s = Math.min(1, MAX / Math.max(w, h)); w = Math.max(1, Math.round(w * s)); h = Math.max(1, Math.round(h * s))
+          const cv = document.createElement('canvas'); cv.width = w; cv.height = h; cv.getContext('2d').drawImage(img, 0, 0, w, h)
+          let out = /png/i.test(f.type) ? cv.toDataURL('image/png') : cv.toDataURL('image/jpeg', 0.85)
+          if (out.length > 600000) out = cv.toDataURL('image/jpeg', 0.8)   // garde un poids raisonnable
+          setLogo(out) }
+        img.onerror = () => { URL.revokeObjectURL(url); toast('Image illisible, essayez un autre fichier.'); li.value = '' }
+        img.src = url }
       api('/recovery-codes').then(s => { const b = $('#rcbody'); if (b) b.innerHTML = `<p class="rcst ${s.left ? (s.left < 3 ? 'warn' : 'ok') : 'ko'}">${s.left ? `<b>${s.left}</b> code(s) disponible(s) sur ${s.total}${s.created_at ? ' · générés le ' + new Date(s.created_at).toLocaleDateString('fr-FR') : ''}` : 'Aucun code de récupération : en cas de perte du mot de passe sans accès à votre e-mail, vous ne pourriez pas récupérer votre compte vous-même.'}</p><p class="muted" style="font-size:13px">Chaque code ne sert qu'une fois. Notez-les sur papier ou une clé USB rangée, <b>hors de cet ordinateur</b>. En générer de nouveaux annule les anciens.</p><button class="bs pri" data-a="rc-gen">${ic('key', 14)}${s.left ? 'Générer de nouveaux codes' : 'Générer mes codes'}</button>` }).catch(() => {})
     },
     async care() {
