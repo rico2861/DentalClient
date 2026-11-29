@@ -167,9 +167,12 @@ async function boot() {
   // On garde l'écran de chargement neutre jusqu'à ce que /me réponde, sur TOUTES les pages :
   // on ne sait pas encore si l'utilisateur est connecté, donc on ne rend ni le login ni le
   // portail public (inscription) tant que l'état n'est pas connu — plus aucun flash au redémarrage.
+  const t0 = Date.now()
   $('#app').innerHTML = bootSplash()
   try { me = await api('/me'); try { localStorage.setItem('dl_sess', '1') } catch {} }
   catch { me = null; try { localStorage.removeItem('dl_sess') } catch {} }
+  // Durée minimale d'affichage : on laisse le logo visible un court instant (anti-clignotement).
+  const MIN = 750, dt = Date.now() - t0; if (dt < MIN) await new Promise(r => setTimeout(r, MIN - dt))
   render()
 }
 // Appelé par la page publique (« Se connecter ») pour basculer vers le login clinique.

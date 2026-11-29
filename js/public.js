@@ -44,6 +44,13 @@ const planLabel = p => ({ trial: 'Essai gratuit 15 jours', free: 'Plan gratuit',
 let MOUNT_ID = 'app', EMBED = false
 let NP_INFO = null   // option paiement crypto (NOWPayments), renseignée depuis /api/account/me
 
+// Libellés méthode/statut des transactions d'abonnement (identiques côté clinique et console).
+const PAY_METHOD = { moncash: 'MonCash', nowpayments: 'Crypto', virement: 'Virement', free: 'Offert', trial: 'Essai' }
+const payMethod = m => PAY_METHOD[m] || (m || '—')
+const PAY_STATUS = { confirmed: ['Réussi', 'ok'], pending: ['En attente', 'wait'], failed: ['Échoué', 'bad'], rejected: ['Rejeté', 'bad'], expired: ['Expiré', 'muted'] }
+const payStatus = s => PAY_STATUS[s] || [s || '—', 'muted']
+const fdatetime = d => { try { return new Date(d).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) } catch { return '' } }
+
 // ── Retour visuel instantané : spinner dans un bouton + réactivation au retour ──
 // Donne immédiatement l'impression que « ça marche » (masque la latence MonCash) et
 // corrige le bouton figé/pâle après un retour arrière depuis la passerelle MonCash.
@@ -177,6 +184,11 @@ async function portal(preselect) {
       ${!lic ? `<h3 class="pub-ttl">${me.trial_used ? 'Choisir une formule' : 'Ou passez directement à un abonnement'}</h3>
         ${planCards}` : ''}
     </div>
+    ${(me.payments || []).length ? `<div class="pub-card pp-sec"><h3 class="pub-ttl" style="margin-top:0">Historique des transactions</h3>
+      <div class="tx-wrap"><table class="tx-tbl"><thead><tr><th>Date</th><th>Formule</th><th>Montant</th><th>Moyen</th><th>Statut</th><th>Référence</th></tr></thead><tbody>
+      ${(me.payments || []).map(p => { const [sl, sc] = payStatus(p.status); return `<tr><td>${esc(fdatetime(p.paid_at || p.created_at))}</td><td>${esc(planLabel(p.plan))}</td><td>${money(p.amount, p.currency)}</td><td>${esc(payMethod(p.method))}</td><td><span class="tx-badge ${sc}">${esc(sl)}</span></td><td class="tx-ref">${esc(p.ref || ('#' + p.id))}</td></tr>` }).join('')}
+      </tbody></table></div>
+      <p class="muted" style="font-size:12px;margin:10px 0 0">Vérifié côté serveur. Chaque transaction correspond exactement à l'enregistrement en base.</p></div>` : ''}
     ${(lic && EMBED) ? `<div class="pub-card pp-sec"><h3 class="pub-ttl" style="margin-top:0">Renouveler ou changer de formule</h3>
       <p class="muted" style="margin:0 0 12px">Payez par MonCash ou virement. La nouvelle licence prend effet dès le paiement confirmé.</p>
       ${planCards}</div>` : ''}
