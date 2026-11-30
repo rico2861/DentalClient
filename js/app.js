@@ -47,7 +47,7 @@ const LGFEAT = [['users', 'Patients & dossiers', 'Fiches médicales, schéma den
 const authShell = inner => `<div class="auth lg">
   <aside class="lgb"><div class="lgglow"></div>
     <div class="lgtop"><span class="lglogo">${TOOTH}</span><div><b>Dental Assist</b><small>Logiciel de gestion de cabinet dentaire</small></div></div>
-    <div class="lgmid"><h1>Toute votre clinique,<br><em>dans un seul logiciel</em></h1><p>Patients, rendez-vous, facturation et équipe réunis dans un espace de travail clair, rapide et sécurisé.</p>
+    <div class="lgmid"><span class="lgkick"><i></i> Tout-en-un pour votre cabinet dentaire</span><h1>Toute votre clinique,<br><em>dans un seul logiciel</em></h1><p>Patients, rendez-vous, facturation et équipe réunis dans un espace de travail clair, rapide et sécurisé.</p>
       <div class="lgfeat">${LGFEAT.map(([i, t, d]) => `<div><span>${ic(i, 18)}</span><div><b>${t}</b><small>${d}</small></div></div>`).join('')}</div></div>
     <div class="lgfoot"><span>${ic('shield', 13)} Données isolées par cabinet</span><span>${ic('lock', 13)} Accès réservé au personnel</span></div>
   </aside>

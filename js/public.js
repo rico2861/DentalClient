@@ -25,6 +25,8 @@ const lockIcon = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" st
 const copyIc = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>'
 const checkIc = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>'
 const bankBigIc = '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l9-5 9 5"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8"/><path d="M3 20h18"/></svg>'
+const cardChipIc = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M2.5 10h19M6 15h4"/></svg>'
+const cloudChipIc = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M7 18a4 4 0 0 1-.5-7.97A5.5 5.5 0 0 1 17 9.5a3.5 3.5 0 0 1 .5 6.98"/><path d="M12 13v6m0 0-2.5-2.5M12 19l2.5-2.5"/></svg>'
 
 async function sapi(path, { body, auth, method } = {}) {
   const h = { 'Content-Type': 'application/json' }
@@ -92,9 +94,9 @@ const shell = (inner, wide = false) => {
   return `<div class="auth lg${wide ? ' wide' : ''}">
     <aside class="lgb"><div class="lgglow"></div>
       <div class="lgtop"><span class="lglogo">${TOOTHW}</span><div><b>Dental Assist</b><small>Logiciel de gestion de cabinet dentaire</small></div></div>
-      <div class="lgmid"><h1>Toute votre clinique,<br><em>dans un seul logiciel</em></h1><p>Créez votre compte, activez votre licence et ouvrez le logiciel — abonnement et paiement inclus.</p>
+      <div class="lgmid"><span class="lgkick"><i></i> Tout-en-un pour votre cabinet dentaire</span><h1>Toute votre clinique,<br><em>dans un seul logiciel</em></h1><p>Créez votre compte, activez votre licence et ouvrez le logiciel — abonnement et paiement inclus.</p>
         <div class="lgfeat">${LGFEAT.map(([i, t, d]) => `<div><span>${benefitIcons[i]}</span><div><b>${t}</b><small>${d}</small></div></div>`).join('')}</div></div>
-      <div class="lgfoot"><span>${lockIcon} Données isolées par cabinet</span></div>
+      <div class="lgfoot"><span>${lockIcon} Données isolées par cabinet</span><span>${cardChipIc} MonCash · Virement · Crypto</span><span>${cloudChipIc} Sauvegardes automatiques</span></div>
     </aside>
     <main class="lgp"><div class="lgbar"><span class="lgclock">Espace abonnement</span>
       <div class="pub-actions">${lg
