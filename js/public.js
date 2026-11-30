@@ -14,6 +14,7 @@ const setToken = t => { try { localStorage.setItem(TK, t); localStorage.setItem(
 const clearToken = () => { try { localStorage.removeItem(TK); localStorage.removeItem(TKT) } catch {} }
 const APP_URL = location.origin   // le logiciel est servi à la même origine
 const infoIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0a564c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="7.3" r=".7" fill="#0a564c" stroke="none"/></svg>'
+const stepSep = '<i class="sep"><svg width="8" height="12" viewBox="0 0 8 12" fill="none" stroke="#b8c6dd" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 1.5 6 6l-4.5 4.5"/></svg></i>'
 const sv = p => `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`
 const benefitIcons = {
   shield: sv('<path d="M12 3l7 3v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3Z"/><path d="M9 12l2 2 4-4"/>'),
@@ -124,7 +125,7 @@ function auth(view = 'register') {
       <div class="pub-sec-t"><span class="n">2</span> Votre compte</div>
       <div class="fld"><label>E-mail</label><input id="a-email" type="email" placeholder="vous@cabinet.com"><small class="fh">Vous y recevrez vos codes, factures et votre clé de licence.</small></div>
       <div class="fld2"><div class="fld"><label>Mot de passe</label><input id="a-pass" type="password" placeholder="8 caractères min."></div><div class="fld"><label>Confirmer</label><input id="a-pass2" type="password" placeholder="Retapez"></div></div>
-      <div class="pub-steps-mini"><span><b>1</b> Activer une licence</span><i>›</i><span><b>2</b> Créer le super-admin</span><i>›</i><span><b>3</b> Accéder au logiciel</span></div>
+      <div class="pub-steps-mini"><span><b>1</b> Activer une licence</span>${stepSep}<span><b>2</b> Créer le super-admin</span>${stepSep}<span><b>3</b> Accéder au logiciel</span></div>
     ` : `
       <div class="fld"><label>E-mail</label><input id="a-email" type="email" placeholder="vous@cabinet.com"></div>
       <div class="fld"><label>Mot de passe</label><input id="a-pass" type="password" placeholder="Votre mot de passe"></div>
@@ -251,8 +252,9 @@ async function portal(preselect) {
       ${planCards}</div>` : ''}
     ${(lic && !EMBED && !prov) ? `<div class="pub-card pp-sec">${superAdminCard(me)}</div>` : ''}
     ${(lic && !EMBED && prov) ? `<div class="pub-card pp-sec"><div class="pub-ok"><div class="mark">✓</div><h2>Tout est prêt</h2></div>
-      <p class="muted center">Votre super-admin est déjà créé. Ouvrez le logiciel et connectez-vous (onglet Personnel avec e-mail + mot de passe, ou onglet Propriétaire avec votre clé).</p>
-      <button class="pub-cta wfull lg" data-pub="signin">Accéder à ma clinique</button></div>` : ''}
+      <p class="muted center">Votre super-admin est créé. Ouvrez le logiciel et connectez-vous.</p>
+      <button class="pub-cta wfull lg" data-pub="signin">Accéder à ma clinique</button>
+      ${connectHelp(false)}</div>` : ''}
     </section>`, true)
   document.querySelectorAll('[data-plan]').forEach(b => b.onclick = () => { spin(b, 'Préparation…'); choosePlan(b.dataset.plan) })
   document.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => { navigator.clipboard?.writeText(b.dataset.copy).then(() => { b.textContent = 'Copié ✓'; setTimeout(() => b.textContent = 'Copier', 1500) }).catch(() => {}) })
@@ -273,8 +275,20 @@ function superAdminCard(me) {
       <div class="fld"><label>E-mail</label><input id="sa-email" type="email" value="${esc(me.clinic?.email || '')}" autocomplete="email"></div>
       <div class="fld2"><div class="fld"><label>Mot de passe</label><input id="sa-pw" type="password" placeholder="12 caractères min." autocomplete="new-password"></div><div class="fld"><label>Confirmer</label><input id="sa-pw2" type="password" autocomplete="new-password"></div></div>
       <button class="pub-cta wfull" id="sa-go">Créer mon compte propriétaire</button>
-      <details class="pub-help"><summary>Comment me connecter ensuite ?</summary>Dans le logiciel, onglet <b>Personnel</b> : votre e-mail + mot de passe.</details>
+      ${connectHelp(true)}
     </div>`
+}
+// Guide pas-à-pas « comment me connecter ensuite » (interactif, repliable).
+function connectHelp(open) {
+  return `<details class="pub-help"${open ? ' open' : ''}><summary>Comment me connecter ensuite ?</summary>
+    <ol class="pub-guide">
+      <li><b>Ouvrez le logiciel</b> de la clinique — bouton <b>« Accéder à ma clinique »</b>.</li>
+      <li><b>Deux façons d'entrer :</b>
+        <ul><li><b>Onglet Personnel</b> — votre e-mail + le mot de passe choisi ici <span class="tagrec">recommandé</span></li>
+        <li><b>Onglet Propriétaire</b> — votre clé de licence ; un code de confirmation est envoyé par e-mail</li></ul></li>
+      <li><b>Première connexion</b> — confirmez votre e-mail avec le code reçu, puis activez la double authentification si elle est demandée.</li>
+      <li><b>Mot de passe oublié ?</b> — sur l'écran de connexion, le lien <b>« Mot de passe oublié ? »</b> vous envoie un code par e-mail.</li>
+    </ol></details>`
 }
 function wireSuperAdmin(me) {
   const g = document.getElementById('sa-go'); if (!g) return
