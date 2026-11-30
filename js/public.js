@@ -140,13 +140,14 @@ function auth(view = 'register') {
       if (pass('a-pass').length < 8) return showErr('a-err', 'Mot de passe : 8 caractères minimum.')
       if (pass('a-pass') !== pass('a-pass2')) return showErr('a-err', 'Les mots de passe ne correspondent pas.')
     }
-    spin(e.currentTarget, reg ? 'Création…' : 'Connexion…')
+    const btn = e.currentTarget   // capturer AVANT le await : e.currentTarget devient null après
+    spin(btn, reg ? 'Création…' : 'Connexion…')
     try {
       if (reg) { const r = await sapi('/api/account/register', { body: { name: val('a-name'), email: val('a-email'), password: pass('a-pass'), phone: val('a-phone'), city: val('a-city'), address: val('a-address') } }); setToken(r.token) }
       else { const r = await sapi('/api/account/login', { body: { email: val('a-email'), password: pass('a-pass') } }); setToken(r.token) }
       await transition(reg ? 'Création de votre espace…' : 'Connexion à votre espace…')
       portal()
-    } catch (ex) { unspin(e.currentTarget); showErr('a-err', ex.message) }
+    } catch (ex) { unspin(btn); showErr('a-err', ex.message) }
   }
 }
 
@@ -162,9 +163,10 @@ function forgotView(step = 1, email = '') {
       <p class="muted center mt">${back}</p></section>`)
     document.getElementById('f-send').onclick = async e => {
       const em = val('f-email'); if (!em) return showErr('a-err', 'Entrez votre e-mail.')
-      spin(e.currentTarget, 'Envoi…')
+      const btn = e.currentTarget
+      spin(btn, 'Envoi…')
       try { const r = await sapi('/api/account/forgot', { body: { email: em } }); toast('Si un compte existe, un code a été envoyé' + (r && r.email ? ' à ' + r.email : '')); forgotView(2, em) }
-      catch (ex) { unspin(e.currentTarget); showErr('a-err', ex.message) }
+      catch (ex) { unspin(btn); showErr('a-err', ex.message) }
     }
   } else {
     app().innerHTML = shell(`<section class="pub-card"><h2 class="pub-h">Nouveau mot de passe</h2>
@@ -177,9 +179,10 @@ function forgotView(step = 1, email = '') {
     document.getElementById('r-go').onclick = async e => {
       if (pass('r-pass').length < 8) return showErr('a-err', 'Mot de passe : 8 caractères minimum.')
       if (pass('r-pass') !== pass('r-pass2')) return showErr('a-err', 'Les mots de passe ne correspondent pas.')
-      spin(e.currentTarget, 'Réinitialisation…')
+      const btn = e.currentTarget
+      spin(btn, 'Réinitialisation…')
       try { const r = await sapi('/api/account/reset', { body: { email, code: val('r-code'), password: pass('r-pass') } }); setToken(r.token); await transition('Connexion à votre espace…'); portal() }
-      catch (ex) { unspin(e.currentTarget); showErr('a-err', ex.message) }
+      catch (ex) { unspin(btn); showErr('a-err', ex.message) }
     }
   }
 }
@@ -391,12 +394,13 @@ async function bank(v, plan) {
   document.getElementById('vir-send').onclick = async e => {
     const f = document.getElementById('vir-file').files[0]
     if (!f) return showErr('pay-err', 'Choisissez le fichier de preuve.')
-    spin(e.currentTarget, 'Envoi…')
+    const btn = e.currentTarget
+    spin(btn, 'Envoi…')
     try {
       const b64 = await new Promise((res, rej) => { const rd = new FileReader(); rd.onload = () => res(rd.result); rd.onerror = rej; rd.readAsDataURL(f) })
       await sapi('/api/account/pay/proof', { auth: true, body: { payment_id: v.payment_id, filename: f.name, contentType: f.type, dataBase64: b64 } })
       app().innerHTML = shell(`<section class="pub-card"><div class="pub-ok"><div class="mark">✓</div><h2>Preuve envoyée</h2></div><p class="muted center">Merci. Votre paiement sera vérifié par le support ; votre licence s'activera après confirmation.</p><button class="pub-cta wfull" data-pub="portal">Retour à mon espace</button></section>`)
-    } catch (ex) { unspin(e.currentTarget); showErr('pay-err', ex.message) }
+    } catch (ex) { unspin(btn); showErr('pay-err', ex.message) }
   }
 }
 
