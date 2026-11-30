@@ -105,26 +105,81 @@ const shell = (inner, wide = false) => {
       <div class="lgc${wide ? ' wide' : ''}"><div class="lgmob"><span class="lglogo sm">${TOOTHW}</span><b>Dental Assist</b></div>${inner}</div>
       <p class="lgcopy">© ${APP_YEAR} Dental Assist · Port-au-Prince, Haïti · +509 34 54 68 96</p></main></div>`
 }
+// Petite transition de marque avant d'afficher le portail (donne un retour « ça avance »).
+const transition = msg => new Promise(res => { app().innerHTML = shell(`<section class="pub-card"><div class="pub-loading"><span class="pub-spin"></span><p>${esc(msg)}</p></div></section>`); setTimeout(res, 850) })
+
 function auth(view = 'register') {
+  if (view === 'forgot') return forgotView()
+  const reg = view === 'register'
   app().innerHTML = shell(`<section class="pub-card"><div class="pub-tabs">
-      <button class="${view === 'register' ? 'on' : ''}" data-pub="t-register">Créer un compte</button>
+      <button class="${reg ? 'on' : ''}" data-pub="t-register">Créer un compte</button>
       <button class="${view === 'login' ? 'on' : ''}" data-pub="t-login">J'ai déjà un compte</button></div>
     <div class="pub-note"><span class="ic">${infoIcon}</span><div>Ce compte gère votre <b>abonnement</b> (formules, paiements, licence). L'accès au logiciel de la clinique vient ensuite, avec votre clé de licence.</div></div>
     <div class="err" id="a-err" style="display:none"></div>
-    ${view === 'register' ? `
-      <div class="fld"><label>Nom du cabinet</label><input id="a-name" placeholder="Cabinet Dentaire…"></div>
-      <div class="fld2"><div class="fld"><label>Ville</label><input id="a-city"></div><div class="fld"><label>Téléphone</label><input id="a-phone"></div></div>` : ''}
-    <div class="fld"><label>E-mail</label><input id="a-email" type="email" placeholder="vous@cabinet.com"></div>
-    <div class="fld"><label>Mot de passe</label><input id="a-pass" type="password" placeholder="10 caractères minimum"></div>
-    <button class="pub-cta wfull" id="a-go">${view === 'register' ? 'Créer mon compte' : 'Se connecter'}</button>
+    ${reg ? `
+      <div class="pub-sec-t"><span class="n">1</span> Votre cabinet</div>
+      <div class="fld"><label>Nom du cabinet</label><input id="a-name" placeholder="Cabinet Dentaire Soleil"></div>
+      <div class="fld2"><div class="fld"><label>Ville</label><input id="a-city" placeholder="Port-au-Prince"></div><div class="fld"><label>Téléphone</label><input id="a-phone" placeholder="+509 0000 0000"></div></div>
+      <div class="fld"><label>Adresse <span class="opt">(optionnel)</span></label><input id="a-address" placeholder="Rue, quartier"></div>
+      <div class="pub-sec-t"><span class="n">2</span> Votre compte</div>
+      <div class="fld"><label>E-mail</label><input id="a-email" type="email" placeholder="vous@cabinet.com"><small class="fh">Vous y recevrez vos codes, factures et votre clé de licence.</small></div>
+      <div class="fld2"><div class="fld"><label>Mot de passe</label><input id="a-pass" type="password" placeholder="8 caractères min."></div><div class="fld"><label>Confirmer</label><input id="a-pass2" type="password" placeholder="Retapez"></div></div>
+      <div class="pub-steps-mini"><span><b>1</b> Activer une licence</span><i>›</i><span><b>2</b> Créer le super-admin</span><i>›</i><span><b>3</b> Accéder au logiciel</span></div>
+    ` : `
+      <div class="fld"><label>E-mail</label><input id="a-email" type="email" placeholder="vous@cabinet.com"></div>
+      <div class="fld"><label>Mot de passe</label><input id="a-pass" type="password" placeholder="Votre mot de passe"></div>
+      <div class="pub-right"><button class="pub-link sm" data-pub="t-forgot">Mot de passe oublié ?</button></div>`}
+    <button class="pub-cta wfull lg" id="a-go">${reg ? 'Créer mon compte' : 'Se connecter'}</button>
     </section>`)
   document.getElementById('a-go').onclick = async e => {
-    e.target.disabled = true; const er = document.getElementById('a-err'); if (er) er.style.display = 'none'
+    const er = document.getElementById('a-err'); if (er) er.style.display = 'none'
+    if (reg) {
+      if (!val('a-name')) return showErr('a-err', 'Indiquez le nom de votre cabinet.')
+      if (!val('a-email')) return showErr('a-err', 'Indiquez votre e-mail.')
+      if (pass('a-pass').length < 8) return showErr('a-err', 'Mot de passe : 8 caractères minimum.')
+      if (pass('a-pass') !== pass('a-pass2')) return showErr('a-err', 'Les mots de passe ne correspondent pas.')
+    }
+    spin(e.currentTarget, reg ? 'Création…' : 'Connexion…')
     try {
-      if (view === 'register') await (async () => { const r = await sapi('/api/account/register', { body: { name: val('a-name'), email: val('a-email'), password: pass('a-pass'), phone: val('a-phone'), city: val('a-city') } }); setToken(r.token) })()
+      if (reg) { const r = await sapi('/api/account/register', { body: { name: val('a-name'), email: val('a-email'), password: pass('a-pass'), phone: val('a-phone'), city: val('a-city'), address: val('a-address') } }); setToken(r.token) }
       else { const r = await sapi('/api/account/login', { body: { email: val('a-email'), password: pass('a-pass') } }); setToken(r.token) }
+      await transition(reg ? 'Création de votre espace…' : 'Connexion à votre espace…')
       portal()
-    } catch (ex) { showErr('a-err', ex.message); e.target.disabled = false }
+    } catch (ex) { unspin(e.currentTarget); showErr('a-err', ex.message) }
+  }
+}
+
+// Mot de passe oublié (libre-service) : e-mail → code → nouveau mot de passe.
+function forgotView(step = 1, email = '') {
+  const back = `<button class="pub-link sm" data-pub="t-login">← Retour à la connexion</button>`
+  if (step === 1) {
+    app().innerHTML = shell(`<section class="pub-card"><h2 class="pub-h">Mot de passe oublié</h2>
+      <p class="muted">Entrez l'e-mail de votre compte. Nous vous enverrons un code pour en choisir un nouveau.</p>
+      <div class="err" id="a-err" style="display:none"></div>
+      <div class="fld"><label>E-mail</label><input id="f-email" type="email" placeholder="vous@cabinet.com" value="${esc(email)}"></div>
+      <button class="pub-cta wfull lg" id="f-send">Envoyer le code</button>
+      <p class="muted center mt">${back}</p></section>`)
+    document.getElementById('f-send').onclick = async e => {
+      const em = val('f-email'); if (!em) return showErr('a-err', 'Entrez votre e-mail.')
+      spin(e.currentTarget, 'Envoi…')
+      try { const r = await sapi('/api/account/forgot', { body: { email: em } }); toast('Si un compte existe, un code a été envoyé' + (r && r.email ? ' à ' + r.email : '')); forgotView(2, em) }
+      catch (ex) { unspin(e.currentTarget); showErr('a-err', ex.message) }
+    }
+  } else {
+    app().innerHTML = shell(`<section class="pub-card"><h2 class="pub-h">Nouveau mot de passe</h2>
+      <p class="muted">Saisissez le code reçu par e-mail à <b>${esc(email)}</b> et votre nouveau mot de passe.</p>
+      <div class="err" id="a-err" style="display:none"></div>
+      <div class="fld"><label>Code reçu par e-mail</label><input id="r-code" inputmode="numeric" autocomplete="one-time-code" placeholder="6 chiffres"></div>
+      <div class="fld2"><div class="fld"><label>Nouveau mot de passe</label><input id="r-pass" type="password" placeholder="8 caractères min."></div><div class="fld"><label>Confirmer</label><input id="r-pass2" type="password" placeholder="Retapez"></div></div>
+      <button class="pub-cta wfull lg" id="r-go">Réinitialiser</button>
+      <p class="muted center mt"><button class="pub-link sm" data-pub="t-forgot">Renvoyer un code</button> · ${back}</p></section>`)
+    document.getElementById('r-go').onclick = async e => {
+      if (pass('r-pass').length < 8) return showErr('a-err', 'Mot de passe : 8 caractères minimum.')
+      if (pass('r-pass') !== pass('r-pass2')) return showErr('a-err', 'Les mots de passe ne correspondent pas.')
+      spin(e.currentTarget, 'Réinitialisation…')
+      try { const r = await sapi('/api/account/reset', { body: { email, code: val('r-code'), password: pass('r-pass') } }); setToken(r.token); await transition('Connexion à votre espace…'); portal() }
+      catch (ex) { unspin(e.currentTarget); showErr('a-err', ex.message) }
+    }
   }
 }
 const val = id => (document.getElementById(id)?.value || '').trim()
@@ -339,6 +394,7 @@ function onClick(e) {
   if (a === 'create' || a === 't-register') return auth('register')
   if (a === 'login' || a === 'portal') return portal()
   if (a === 't-login') return auth('login')
+  if (a === 't-forgot') return auth('forgot')
   if (a === 'logout') { clearToken(); return toClinicLogin() }
   if (a === 'signin') return toClinicLogin()
 }

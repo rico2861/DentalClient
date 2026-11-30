@@ -1581,3 +1581,21 @@ a.qpi{text-decoration:none}.qpi.cons{border-color:#cfe9dd;background:#f6fcf9}.qp
   .pp-lic-key code{word-break:break-all}
   .pp-copy,.pp-copy.alt{width:100%}
 }
+
+/* ── Inscription enrichie + mot de passe oublié + transition ── */
+.pub-sec-t{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#64748b;margin:18px 0 10px}
+.pub-sec-t:first-child{margin-top:4px}
+.pub-sec-t .n{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#1d6fd8;color:#fff;font-size:11px;font-weight:800}
+.fld .fh{display:block;margin-top:6px;font-size:11.5px;color:#7b8699;line-height:1.4}
+.fld .opt{color:#9aa7bd;font-weight:400;font-size:12px}
+.pub-steps-mini{display:flex;align-items:center;flex-wrap:wrap;gap:6px 4px;margin:16px 0 4px;padding:12px;border-radius:12px;background:#f3f7fd;border:1px solid #e2ebf6}
+.pub-steps-mini span{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#36466a;font-weight:600}
+.pub-steps-mini span b{display:grid;place-items:center;width:18px;height:18px;border-radius:50%;background:#dbe8fb;color:#1552ab;font-size:11px}
+.pub-steps-mini i{color:#b8c6dd;font-style:normal;margin:0 2px}
+.pub-right{display:flex;justify-content:flex-end;margin-top:-4px}
+.pub-link.sm{font-size:12.5px;padding:4px 2px}
+.pub-h{margin:0 0 6px;font-size:22px;color:#0f1b33;letter-spacing:-.01em}
+.pub-loading{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:56px 20px;text-align:center}
+.pub-loading p{margin:0;color:#5b6778;font-size:14.5px;font-weight:500}
+.pub-spin{width:40px;height:40px;border-radius:50%;border:3px solid #dbe6f5;border-top-color:#1d6fd8;animation:spin .7s linear infinite}
+@media(max-width:560px){.pub-steps-mini{font-size:11px}}
